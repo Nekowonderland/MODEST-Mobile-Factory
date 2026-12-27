@@ -120,6 +120,12 @@ _mfFluidConsomption = 10
 _mfItemsDrain = 100
 _mfBaseItemEnergyConsumption = 1000
 
+-- Mobile Factory Construction Lasers settings (scripts/objects/construction-laser.lua) --
+_mfConstructionRadiusFactor = 2 -- x Laser radius
+_mfConstructionPerLaser = 5 -- operations per second, x number of Lasers x Laser efficiency
+_mfConstructionMaxSpeed = 120 -- upper limit of operations per second, keeps the update time low
+_mfConstructionEnergy = 50000 -- J per operation
+
 -- Mobile Factory Jump Drive settings --
 _mfMaxJumpCharge = 500
 _chargeAddedPerJumpCharger = 150

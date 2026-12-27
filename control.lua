@@ -50,6 +50,7 @@ require("scripts/objects/energy-dispenser.lua")
 require("scripts/objects/gun-deck.lua")
 require("scripts/objects/terminal.lua")
 require("scripts/objects/dimensional-anchor.lua")
+require("scripts/objects/construction-laser.lua")
 
 -- When the mod init --
 function onInit()

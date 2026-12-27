@@ -34,6 +34,8 @@ MF = {
 	quatronLaserActivated = false,
 	fluidLaserActivated = false,
 	itemLaserActivated = false,
+	buildLaserActivated = false, -- scripts/objects/construction-laser.lua
+	deconstructLaserActivated = false,
 	selectedInventory = nil,
 	selectedEnergyLaserMode = "input", -- input, output
 	selectedQuatronLaserMode = "input", -- input, output
@@ -324,6 +326,11 @@ function MF:update(event)
 	if tick%_eventTick60 == 0 then
 		if mfCall(MF.updateLasers, self) then
 			player.print({"gui-description.UpdateMF_UpdateLasersFailed", self.name})
+		end
+	end
+	if tick%_eventTick15 == 0 then
+		if mfCall(MF.updateConstructionLasers, self) then
+			player.print({"gui-description.UpdateMF_UpdateConstructionLasersFailed", self.name})
 		end
 	end
 	-- Update the Fuel --

@@ -45,8 +45,10 @@ require("prototypes/beam/BigPurpleBeam.lua")
 require("prototypes/beam/OCBeam.lua")
 require("prototypes/beam/EnergyLaserBeam.lua")
 require("prototypes/beam/PurpleQuatronBeam.lua")
+require("prototypes/beam/ConstructionBeams.lua")
 require("prototypes/technology/energy.lua")
 require("prototypes/technology/fluid-laser.lua")
+require("prototypes/technology/construction-laser.lua")
 require("prototypes/technology/control-center.lua")
 require("prototypes/technology/matter-serialization.lua")
 require("prototypes/technology/gun-deck.lua")
@@ -646,6 +648,46 @@ data:extend{
 		type = "sprite",
 		name = "QuatronIconDisabled",
 		filename = "__Mobile_Factory__/graphics/icons/QuatronLaserD.png",
+		size = 256,
+		flags = {"icon"}
+	}
+}
+
+data:extend{
+	{
+		type = "sprite",
+		name = "BuildLaserIcon",
+		filename = "__Mobile_Factory__/graphics/icons/BuildLaserE.png",
+		size = 256,
+		flags = {"icon"}
+	}
+}
+
+data:extend{
+	{
+		type = "sprite",
+		name = "BuildLaserIconDisabled",
+		filename = "__Mobile_Factory__/graphics/icons/BuildLaserD.png",
+		size = 256,
+		flags = {"icon"}
+	}
+}
+
+data:extend{
+	{
+		type = "sprite",
+		name = "DeconstructLaserIcon",
+		filename = "__Mobile_Factory__/graphics/icons/DeconstructLaserE.png",
+		size = 256,
+		flags = {"icon"}
+	}
+}
+
+data:extend{
+	{
+		type = "sprite",
+		name = "DeconstructLaserIconDisabled",
+		filename = "__Mobile_Factory__/graphics/icons/DeconstructLaserD.png",
 		size = 256,
 		flags = {"icon"}
 	}

@@ -95,6 +95,9 @@ function GUI.updateMFMainGUI(GUITable)
 	local itemDrainSprite = MF.itemLaserActivated == true and "ItemDrainIcon" or "ItemDrainIconDisabled"
 	local showQuatronDrainButton = Util.technologyUnlocked("EnergyDrain1", getForce(MF)) and Util.technologyUnlocked("QuatronLogistic", getForce(MF)) and true or false
 	local quatronDrainSprite = MF.quatronLaserActivated == true and "QuatronIcon" or "QuatronIconDisabled"
+	local showConstructionButtons = Util.technologyUnlocked("TechConstructionLaser", getForce(MF))
+	local buildLaserSprite = MF.buildLaserActivated == true and "BuildLaserIcon" or "BuildLaserIconDisabled"
+	local deconstructLaserSprite = MF.deconstructLaserActivated == true and "DeconstructLaserIcon" or "DeconstructLaserIconDisabled"
 	local showDeployButton = Util.technologyUnlocked("MFDeploy", getForce(MF)) and true or false
 	local showCallMFButton = Util.technologyUnlocked("JumpDrive", getForce(MF)) and true or false
 
@@ -107,6 +110,8 @@ function GUI.updateMFMainGUI(GUITable)
 	GUI.addButtonToMainGui(GUITable, {name="FluidDrainButton", sprite=fluidDrainSprite, hovSprite=fluidDrainSprite, tooltip={"gui-description.mfFluidDrainButton"}, save=false, visible=showFluidDrainButton})
 	GUI.addButtonToMainGui(GUITable, {name="ItemDrainButton", sprite=itemDrainSprite, hovSprite=itemDrainSprite, tooltip={"gui-description.mfItemDrainButton"}, save=false, visible=showItemDrainButton})
 	GUI.addButtonToMainGui(GUITable, {name="QuatronDrainButton", sprite=quatronDrainSprite, hovSprite=quatronDrainSprite, tooltip={"gui-description.mfQuatronDrainButton"}, save=false, visible=showQuatronDrainButton})
+	GUI.addButtonToMainGui(GUITable, {name="BuildLaserButton", sprite=buildLaserSprite, hovSprite=buildLaserSprite, tooltip={"gui-description.mfBuildLaserButton"}, save=false, visible=showConstructionButtons})
+	GUI.addButtonToMainGui(GUITable, {name="DeconstructLaserButton", sprite=deconstructLaserSprite, hovSprite=deconstructLaserSprite, tooltip={"gui-description.mfDeconstructLaserButton"}, save=false, visible=showConstructionButtons})
 	GUI.addButtonToMainGui(GUITable, {name="MFDeployButton", sprite="MFDeploy", hovSprite="MFDeploy", tooltip={"gui-description.DeployButtonTT"}, save=false, visible=showDeployButton})
 	GUI.addButtonToMainGui(GUITable, {name="JumpDriveButton", sprite="MFJDIcon", hovSprite="MFJDIcon", tooltip={"gui-description.jumpDriveButton"}, save=false, visible=showCallMFButton})
 

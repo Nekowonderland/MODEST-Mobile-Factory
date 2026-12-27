@@ -430,6 +430,20 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- Build Laser button --
+	if event.element.name == "BuildLaserButton" then
+		currentMF.buildLaserActivated = currentMF.buildLaserActivated ~= true
+		GUI.updateAllGUIs(true)
+		return
+	end
+
+	-- Deconstruction Laser button --
+	if event.element.name == "DeconstructLaserButton" then
+		currentMF.deconstructLaserActivated = currentMF.deconstructLaserActivated ~= true
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- Send Quatron button --
 	if event.element.name == "QuatronDrainButton" then
 		if currentMF.quatronLaserActivated == true then currentMF.quatronLaserActivated = false

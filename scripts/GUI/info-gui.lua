@@ -119,6 +119,9 @@ function GUI.updateButtonsBar(GUITable)
 	local itemDrainSprite = MF.itemLaserActivated == true and "ItemDrainIcon" or "ItemDrainIconDisabled"
 	local showQuatronDrainButton = Util.technologyUnlocked("EnergyDrain1", getForce(MF)) and Util.technologyUnlocked("QuatronLogistic", getForce(MF)) and true or false
 	local quatronDrainSprite = MF.quatronLaserActivated == true and "QuatronIcon" or "QuatronIconDisabled"
+	local showConstructionButtons = Util.technologyUnlocked("TechConstructionLaser", getForce(MF))
+	local buildLaserSprite = MF.buildLaserActivated == true and "BuildLaserIcon" or "BuildLaserIconDisabled"
+	local deconstructLaserSprite = MF.deconstructLaserActivated == true and "DeconstructLaserIcon" or "DeconstructLaserIconDisabled"
 	local showDeployButton = Util.technologyUnlocked("MFDeploy", getForce(MF)) and true or false
 	local showCallMFButton = Util.technologyUnlocked("JumpDrive", getForce(MF)) and true or false
 
@@ -134,6 +137,8 @@ function GUI.updateButtonsBar(GUITable)
 	GAPI.addButton(GUITable, "FluidDrainButton", buttonsBar, fluidDrainSprite, fluidDrainSprite, {"gui-description.mfFluidDrainButton"}, _mfInfoGUIButtonsSize, true, showFluidDrainButton)
 	GAPI.addButton(GUITable, "ItemDrainButton", buttonsBar, itemDrainSprite, itemDrainSprite, {"gui-description.mfItemDrainButton"}, _mfInfoGUIButtonsSize, true, showItemDrainButton)
 	GAPI.addButton(GUITable, "QuatronDrainButton", buttonsBar, quatronDrainSprite, quatronDrainSprite, {"gui-description.mfQuatronDrainButton"}, _mfInfoGUIButtonsSize, true, showQuatronDrainButton)
+	GAPI.addButton(GUITable, "BuildLaserButton", buttonsBar, buildLaserSprite, buildLaserSprite, {"gui-description.mfBuildLaserButton"}, _mfInfoGUIButtonsSize, true, showConstructionButtons)
+	GAPI.addButton(GUITable, "DeconstructLaserButton", buttonsBar, deconstructLaserSprite, deconstructLaserSprite, {"gui-description.mfDeconstructLaserButton"}, _mfInfoGUIButtonsSize, true, showConstructionButtons)
 	GAPI.addButton(GUITable, "MFDeployButton", buttonsBar, "MFDeploy", "MFDeploy", {"gui-description.DeployButtonTT"}, _mfInfoGUIButtonsSize, true, showDeployButton)
 	GAPI.addButton(GUITable, "JumpDriveButton", buttonsBar, "MFJDIcon", "MFJDIcon", {"gui-description.jumpDriveButton"}, _mfInfoGUIButtonsSize, true, showCallMFButton)
 end
@@ -220,6 +225,13 @@ function GUI.updateMFInfos(GUITable)
 	if Util.technologyUnlocked("TechItemDrain", getForce(MF)) then
 		GAPI.addLabel(GUITable, "LogisticLasersSpeed", infosFrame, {"", {"gui-description.LogisticLasersSpeed"}, ": [color=yellow]", Util.toRNumber(MF:getLaserItemDrain()), "i/s[/color]"}, _mfGreen)
 		GAPI.addLabel(GUITable, "LogisticLasersConsumption", infosFrame, {"", {"gui-description.LogisticLasersConsumption"}, ": [color=yellow]", Util.toRNumber(MF:getLaserItemDrain()*_mfBaseItemEnergyConsumption), "W[/color]"}, _mfGreen)
+	end
+
+	-- Construction Lasers --
+	if Util.technologyUnlocked("TechConstructionLaser", getForce(MF)) then
+		GAPI.addLabel(GUITable, "ConstructionLasersSpeed", infosFrame, {"", {"gui-description.ConstructionLasersSpeed"}, ": [color=yellow]", MF:getConstructionSpeed(), "/s[/color]"}, _mfBlue)
+		GAPI.addLabel(GUITable, "ConstructionLasersRadius", infosFrame, {"", {"gui-description.ConstructionLasersRadius"}, ": [color=yellow]", MF:getConstructionRadius(), " tiles[/color]"}, _mfBlue)
+		GAPI.addLabel(GUITable, "ConstructionLasersConsumption", infosFrame, {"", {"gui-description.ConstructionLasersConsumption"}, ": [color=yellow]", Util.toRNumber(MF:getConstructionSpeed()*_mfConstructionEnergy), "W[/color]"}, _mfBlue)
 	end
 
 	-------------------------------------------------------- Update Upgrades Information --------------------------------------------------------

@@ -476,30 +476,51 @@ function tilesWasPlaced(event)
 	end
 end
 
+-- Give the Item of a refused Entity back to the Player and destroy the Entity --
+-- F2: on_built_entity has no event.stack anymore, the used Items are in event.consumed_items (empty if --
+-- the Entity was free, e.g. cheat mode). Robots still have event.stack, scripts have neither --
+local function refuseEntity(event, entity, player)
+	local surface, position = entity.surface, entity.position
+	local items = {}
+	if event.consumed_items ~= nil and event.consumed_items.valid == true then
+		for i = 1, #event.consumed_items do
+			if event.consumed_items[i].valid_for_read == true then table.insert(items, event.consumed_items[i]) end
+		end
+	else
+		local placeItems = entity.prototype.items_to_place_this
+		if placeItems ~= nil and placeItems[1] ~= nil then
+			table.insert(items, {name=placeItems[1].name, count=1, quality=entity.quality.name})
+		end
+	end
+	entity.destroy()
+	for _, item in pairs(items) do
+		local count = item.count
+		local inserted = player.insert(item)
+		-- Inventory full: put the rest on the ground --
+		if inserted < count then
+			surface.spill_item_stack{position=position, stack={name=item.name, count=count - inserted, quality=IS.quality(item.quality)}, enable_looted=true, allow_belts=false}
+		end
+	end
+end
+
 -- Called when a Mobile Factory is placed --
 function placedMobileFactory(event, entity, MFPlayer, MF)
 	local MFFloor = getMFFloor(entity.surface.name)
 	-- If the Mobile Factory already exist for this Player --
 	if MF ~= nil and MF.ent ~= nil and MF.ent.valid == true then
-		if event.stack ~= nil and event.stack.valid_for_read == true then
-			MFPlayer.ent.print({"", {"gui-description.MaxPlaced"}, " ", {"item-name." .. event.stack.name }})
-		end
-		entity.destroy()
+		MFPlayer.ent.print({"", {"gui-description.MaxPlaced"}, " ", entity.localised_name})
+		refuseEntity(event, entity, MFPlayer.ent)
 	-- If the Mobile Factory is placed inside the Mobile Factory --
 	elseif MFFloor then
 		MFPlayer.ent.print({"", {"gui-description.MFPlacedInsideFactory"}})
-		entity.destroy()
+		refuseEntity(event, entity, MFPlayer.ent)
 	-- If the Mobile Factory is placed inside a Factorissimo Building --
 	elseif string.match(entity.surface.name, "Factory") then
 		MFPlayer.ent.print({"", {"gui-description.MFPlacedInsideFactorissimo"}})
-		entity.destroy()
+		refuseEntity(event, entity, MFPlayer.ent)
 	-- If everything is OK --
 	else
 		newMobileFactory(entity)
-	end
-	-- Get the Item back to the Player if the Entity was destroyed --
-	if entity.valid == false and event.stack ~= nil and event.stack.valid_for_read == true then
-		MFPlayer.ent.get_main_inventory().insert(event.stack)
 	end
 end
 
