@@ -1,12 +1,20 @@
 -- RCL Projectiles --
+local _rclRegistered = {}
 function createRCLProjectile(ore)
+	if ore == nil or ore.name == nil then return end
+	if _rclRegistered[ore.name] then return end
+	_rclRegistered[ore.name] = true
+	if data.raw.projectile["RCLProjectile-" .. ore.name] then return end
+	local icon = ore.icon
+	    or (ore.icons and ore.icons[1] and (ore.icons[1].icon or ore.icons[1].filename))
+	local iconSize = ore.icon_size
+	    or (ore.icons and ore.icons[1] and (ore.icons[1].icon_size or ore.icons[1].size))
+	    or 64
+	if not icon then icon = "__Mobile_Factory__/graphics/Alpha.png" end
 	local ocOP = {}
 	ocOP.name = "RCLProjectile-" .. ore.name
 	ocOP.type = "projectile"
 	ocOP.acceleration = 0
-    local icon = ore.icon or (ore.icons and ore.icons[1] and ore.icons[1].icon)
-    local iconSize = ore.icon_size or (ore.icons and ore.icons[1] and ore.icons[1].icon_size)
-    if not icon or not iconSize then return end
 	ocOP.animation = {
 		filename = icon,
 		size = iconSize,

@@ -385,21 +385,24 @@ function GUI.updateInventoryFrame(GUITable)
 		-- Check the Deep Storage --
 		if DSR.ent == nil or DSR.ent.valid == false or DSR.inventoryItem == nil or DSR.inventoryCount == nil or DSR.inventoryCount == 0 then goto continue end
 
-		-- Create the Button --
-		local buttonText = {"", "[color=green]", Util.getLocItemName(DSR.inventoryItem), "[/color]\n[color=yellow]", Util.toRNumber(DSR.inventoryCount), "[/color]"}
-		GAPI.addButton(GUITable, "", tableList, "item/" .. DSR.inventoryItem, "item/" .. DSR.inventoryItem, buttonText, 37, false, true, DSR.inventoryCount, "MF_Fake_Button_Green")
+		-- Create one Button per stored quality --
+		for _, entry in pairs(DSR:contentList()) do
+			local buttonText = {"", IS.richText(DSR.inventoryItem, entry.quality), " [color=green]", Util.getLocItemName(DSR.inventoryItem), "[/color]\n[color=yellow]", Util.toRNumber(entry.count), "[/color]"}
+			GAPI.addButton(GUITable, "", tableList, "item/" .. DSR.inventoryItem, "item/" .. DSR.inventoryItem, buttonText, 37, false, true, entry.count, "MF_Fake_Button_Green")
+		end
 
 		::continue::
 	end
 
 	-- Look for all Data Network Inventory Items --
-	for name, count in pairs(MF.II.inventory) do
-		
+	for _, entry in pairs(MF.II:contents()) do
+		local name, count = entry.name, entry.count
+
 		-- Check the Item --
 		if count == nil or count == 0 then goto continue end
 
 		-- Create the Button --
-		local buttonText = {"", "[color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
+		local buttonText = {"", IS.richText(name, entry.quality), " [color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
 		GAPI.addButton(GUITable, "", tableList, "item/" .. name, "item/" .. name, buttonText, 37, false, true, count, "MF_Fake_Button_Blue")
 
 		::continue::

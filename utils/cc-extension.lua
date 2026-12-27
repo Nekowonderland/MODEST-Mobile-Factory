@@ -39,8 +39,6 @@ function updateFactoryFloorForCC(MF)
 	end
 
 	if Util.technologyUnlocked("ControlCenter", getForce(MF.player)) == true then
-		--will overwrite other tiles that are placed
-		createTilesSurface(MF.fS, -3, -34, 3, -32, "refined-hazard-concrete-left")
 		-- Validate the Technology --
 		MF.varTable.tech.ControlCenter = true
 	end
@@ -96,4 +94,17 @@ function createConstructibleArea2(MF)
 	createTilesSurface(MF.ccS, -90, -58, -10, -30, "BuildTile")
 	-- Valid the Technology --
 	MF.varTable.tech.ConstructibleArea2 = true
+end
+
+-- Create the Gun Deck Area --
+function createGunDeckArea(MF)
+	-- Create the surface if it doesn't exist yet
+	if MF.gdS == nil or not MF.gdS.valid then
+		createGunDeckSurface(MF)
+	end
+	MF.varTable.tech.GunDeck = true
+	-- Extensions researched before this MF got its Gun Deck --
+	applyGunDeckSize(MF)
+	-- The new level gets its terminal (design document §21) --
+	TRM.setupMF(MF)
 end

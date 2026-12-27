@@ -4,7 +4,7 @@
 dsE = {}
 dsE.type = "container"
 dsE.name = "DeepStorage"
-dsE.icon = "__Mobile_Factory_Graphics__/graphics/icons/DeepStorageI.png"
+dsE.icon = "__Mobile_Factory__/graphics/icons/DeepStorageI.png"
 dsE.icon_size = 256
 dsE.flags = {"placeable-neutral", "player-creation"}
 dsE.minable = {mining_time = 0.8, result = "DeepStorage"}
@@ -24,21 +24,20 @@ dsE.picture =
 	  layers =
 	  {
 		{
-			filename = "__Mobile_Factory_Graphics__/graphics/entity/DeepStorageE.png",
+			filename = "__Mobile_Factory__/graphics/entity/DeepStorageE.png",
 			priority = "low",
 			width = 600,
 			height = 600,
-			--shift = util.by_pixel(-0.5, -0.5),
-			scale = 1/4
+			scale = 1/5
 		},
 		{
-			filename = "__Mobile_Factory_Graphics__/graphics/entity/DeepStorageS.png",
+			filename = "__Mobile_Factory__/graphics/entity/DeepStorageS.png",
 			priority = "very-low",
 			width = 620,
 			height = 608,
 			draw_as_shadow = true,
 			shift = util.by_pixel(4, 2),
-			scale = 1/4
+			scale = 1/5
 		}
 	  }
 	}
@@ -49,11 +48,9 @@ data:extend{dsE}
 
 -- Item --
 local dsI = {}
--- F2: "item-with-tags" merged into "item"
--- dsI.type = "item-with-tags"
-dsI.type = "item"
+dsI.type = "item-with-tags"
 dsI.name = "DeepStorage"
-dsI.icon = "__Mobile_Factory_Graphics__/graphics/icons/DeepStorageI.png"
+dsI.icon = "__Mobile_Factory__/graphics/icons/DeepStorageI.png"
 dsI.icon_size = 256
 dsI.place_result = "DeepStorage"
 dsI.subgroup = "DataSerialization"
@@ -79,7 +76,7 @@ data:extend{dsR}
 local dsT = {}
 dsT.name = "DeepStorage"
 dsT.type = "technology"
-dsT.icon = "__Mobile_Factory_Graphics__/graphics/icons/DeepStorageI.png"
+dsT.icon = "__Mobile_Factory__/graphics/icons/DeepStorageI.png"
 dsT.icon_size = 256
 dsT.unit = {
 	count=20,

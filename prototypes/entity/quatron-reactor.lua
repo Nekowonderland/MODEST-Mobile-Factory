@@ -4,7 +4,7 @@
 local qrE = {}
 qrE.name = "QuatronReactor"
 qrE.type = "generator"
-qrE.icon = "__Mobile_Factory_Graphics__/graphics/energy/QuatronReactorI.png"
+qrE.icon = "__Mobile_Factory__/graphics/energy/QuatronReactorI.png"
 qrE.icon_size = 128
 qrE.flags = {"placeable-neutral", "player-creation"}
 qrE.minable = {mining_time = 1, result = "QuatronReactor"}
@@ -31,17 +31,17 @@ qrE.fluid_box =
     production_type = "input",
     pipe_connections =
     {
-        {flow_direction="input", direction=defines.direction.west, position={-1.5, 0}},
-        {flow_direction="input", direction=defines.direction.east, position={1.5, 0}}
+        {flow_direction="input", direction=defines.direction.west, position={-1.5, -0.5}},
+        {flow_direction="input", direction=defines.direction.east, position={1.5, -0.5}}
     }
 }
-qrE.horizontal_animation =
+local qrAnimation =
 {
     layers =
     {
         {
             frame_count = 1,
-            filename = "__Mobile_Factory_Graphics__/graphics/energy/QuatronReactorE.png",
+            filename = "__Mobile_Factory__/graphics/energy/QuatronReactorE.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -53,7 +53,7 @@ qrE.horizontal_animation =
         },
         {
             frame_count = 1,
-            filename = "__Mobile_Factory_Graphics__/graphics/energy/QuatronReactorE.png",
+            filename = "__Mobile_Factory__/graphics/energy/QuatronReactorE.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -64,7 +64,7 @@ qrE.horizontal_animation =
         },
         {
             frame_count = 1,
-            filename = "__Mobile_Factory_Graphics__/graphics/energy/QuatronReactorS.png",
+            filename = "__Mobile_Factory__/graphics/energy/QuatronReactorS.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -76,7 +76,9 @@ qrE.horizontal_animation =
         }
     }
 }
-qrE.vertical_animation = qrE.horizontal_animation
+-- Factorio 2.1: generator graphics are a picture set per direction --
+qrE.two_direction_only = true
+qrE.pictures = {north={animation=qrAnimation}, east={animation=qrAnimation}}
 qrE.effectivity = 0
 qrE.fluid_usage_per_tick = 0
 qrE.maximum_temperature = 999999999
@@ -87,7 +89,7 @@ local qrI = {}
 qrI.type = "item"
 qrI.name = "QuatronReactor"
 qrI.place_result = "QuatronReactor"
-qrI.icon = "__Mobile_Factory_Graphics__/graphics/energy/QuatronReactorI.png"
+qrI.icon = "__Mobile_Factory__/graphics/energy/QuatronReactorI.png"
 qrI.icon_size = 128
 qrI.subgroup = "QuatronLogistic"
 qrI.order = "d"
@@ -115,7 +117,7 @@ for i = 0, 9 do
 	local qrS = {}
 	qrS.type = "sprite"
 	qrS.name = "QuatronReactorSprite" .. i
-	qrS.filename = "__Mobile_Factory_Graphics__/graphics/energy/QuatronReactorSprite.png"
+	qrS.filename = "__Mobile_Factory__/graphics/energy/QuatronReactorSprite.png"
     qrS.size = 600
     qrS.scale = 0.30
     qrS.x = x

@@ -20,7 +20,13 @@ function createTableList()
 	addObject{tableName="networkExplorerTable", tag="NE", objName="NetworkExplorer"}
 	addObject{tableName="dataStorageTable", tag="DS", objName="DataStorage", canInCC=true}
 	addObject{tableName="jumpChargerTable", tag="JC", objName="JumpCharger", canInCC=true}
-	addObject{tableName="networkAccessPointTable", tag="NAP", objName="NetworkAccessPoint"}
+	-- alsoInCC: placeable everywhere, and inside the Control Room on the Constructible Area (ports) --
+	addObject{tableName="networkAccessPointTable", tag="NAP", objName="NetworkAccessPoint", alsoInCC=true}
+	addObject{tableName="networkAccessPointTable", tag="NAP", objName="MFMiniAccessPoint", alsoInCC=true}
+	-- Hubs: only on Mobile Factory levels (they reach the pool over the backbone to the terminal) --
+	addObject{tableName="networkAccessPointTable", tag="NAP", objName="MFMiniHub", noOutside=true}
+	addObject{tableName="networkAccessPointTable", tag="NAP", objName="MFHub", noOutside=true}
+	addObject{tableName="networkStorageTable", tag="NS", objName="MFNetworkStorage"}
 	addObject{tableName="energyCubesTable", tag="EC", objName="EnergyCubeMK1"}
 	addObject{tableName="energyCubesTable", tag="EC", objName="EnergyCubeMK2"}
 	addObject{tableName="energyCubesTable", tag="EC", objName="EnergyCubeMK3"}
@@ -30,6 +36,10 @@ function createTableList()
 	addObject{tableName="quatronCubesTable", tag="QC", objName="QuatronCubeMK1"}
 	addObject{tableName="quatronCubesTable", tag="QC", objName="QuatronCubeMK2"}
 	addObject{tableName="quatronCubesTable", tag="QC", objName="QuatronCubeMK3"}
+	addObject{tableName="tesseractECTable", tag="TEC", objName="TesseractEnergyCube"}
+	addObject{tableName="tesseractECTable", tag="TEC", objName="TesseractEnergyCubeMini"}
+	addObject{tableName="tesseractQCTable", tag="TQC", objName="TesseractQuatronCube"}
+	addObject{tableName="tesseractQCTable", tag="TQC", objName="TesseractQuatronCubeMini"}
 	addObject{tableName="quatronLaserTable", tag="QL", objName="QuatronLaser1"}
 	addObject{tableName="quatronLaserTable", tag="QL", objName="QuatronLaser2"}
 	addObject{tableName="quatronLaserTable", tag="QL", objName="QuatronLaser3"}
@@ -40,6 +50,10 @@ function createTableList()
 	addObject{objName="InternalEnergyCube", noUpsys=true, canInCCAnywhere=true, noOutside=true}
 	addObject{objName="InternalQuatronCube", noUpsys=true, canInCCAnywhere=true, noOutside=true}
 	addObject{tableName= "energyDispenserTable", tag="ED", objName="EnergyDispenser"}
+	-- Central terminal of every MF level (design document §21): inside only, anywhere in the Control Room --
+	addObject{tableName="terminalTable", tag="TRM", objName="MFTerminal", noOutside=true, canInCCAnywhere=true}
+	-- Dimensional Anchor (design document §22): created by script in the Control Room, never placed --
+	addObject{tableName="anchorTable", tag="ANC", objName="MFDimensionalAnchor", noPlaced=true, noOutside=true}
 end
 
 -- Add an Object to the System --
@@ -122,7 +136,8 @@ end
 -- Transfer Tank1 to Tank2 --
 function syncTank(tank1, tank2)
 	-- Check the Tanks --
-	if tank1.fluidbox[1] == nil and tank2.fluidbox[1] == nil then return end
+	local fluid1, fluid2 = FB.get(tank1, 1), FB.get(tank2, 1)
+	if fluid1 == nil and fluid2 == nil then return end
 	-- Get Tanks Fluid --
 	local t1FluidName = nil
 	local t1FluidAmount = 0
@@ -130,16 +145,16 @@ function syncTank(tank1, tank2)
 	local t2FluidName = nil
 	local t2FluidAmount = 0
 	local t2FluidTemperature = nil
-	if tank1.fluidbox[1] ~= nil then
-		t1FluidName = tank1.fluidbox[1].name
-		t1FluidAmount = tank1.fluidbox[1].amount
-		t1FluidTemperature = tank1.fluidbox[1].temperature
+	if fluid1 ~= nil then
+		t1FluidName = fluid1.name
+		t1FluidAmount = fluid1.amount
+		t1FluidTemperature = fluid1.temperature
 
 	end
-	if tank2.fluidbox[1] ~= nil then
-		t2FluidName = tank2.fluidbox[1].name
-		t2FluidAmount = tank2.fluidbox[1].amount
-		t2FluidTemperature = tank2.fluidbox[1].temperature
+	if fluid2 ~= nil then
+		t2FluidName = fluid2.name
+		t2FluidAmount = fluid2.amount
+		t2FluidTemperature = fluid2.temperature
 	end
 
 	-- Clear the Tanks --
@@ -161,8 +176,8 @@ function syncTank(tank1, tank2)
 	if fluidAmount <= 0 then return end
 
 	-- Set Tanks Fluid --
-	tank1.fluidbox[1] = {name=fluidName, amount=fluidAmount, temperature=fluidTemperature}
-	tank2.fluidbox[1] = {name=fluidName, amount=fluidAmount, temperature=fluidTemperature}
+	FB.set(tank1, 1, {name=fluidName, amount=fluidAmount, temperature=fluidTemperature})
+	FB.set(tank2, 1, {name=fluidName, amount=fluidAmount, temperature=fluidTemperature})
 end
 
 -- Equilize the Energy between two Accumulators --
@@ -182,7 +197,7 @@ function syncQuatron(accu1, accu2)
 	local totalCharge = EI.energy(obj1) + EI.energy(obj2)
 	if totalCharge <= 0 then return end
 
-	local effectiveCharge = EI.energy(obj1) * (EI.energy(obj1) ^ _mfQuatronScalePower) + EI.energy(obj2) * (EI.energy(obj2) ^ _mfQuatronScalePower)
+	local effectiveCharge = EI.energy(obj1) * (EI.energyLevel(obj1) ^ _mfQuatronScalePower) + EI.energy(obj2) * (EI.energyLevel(obj2) ^ _mfQuatronScalePower)
 	local effectiveLevel = (effectiveCharge / totalCharge) ^ (1/_mfQuatronScalePower)
 	-- Set the Quatron of the Accumulators --
 	accu1.energy = math.ceil(totalCharge / 2)
@@ -240,11 +255,17 @@ function getMFFloor(surfaceName)
 	local MFSurfaces = {
 		_mfSurfaceName = "mfSurface",
 		_mfControlSurfaceName = "ControlRoom",
+		_mfGunDeckSurfaceName = "GunDeck",
+		_mfEnergyDeckSurfaceName = "EnergyDeck",
 	}
 
 	for _, v in pairs(MFSurfaces) do
 		local MFFloor, playerName = string.match(surfaceName, "^("..v..")(.*)$")
-		if MFFloor then return MFFloor, playerName end
+		if MFFloor then
+			-- Planet floors (mfSurface<player>@<planet>) are factory floors of that player --
+			local floorPlayer = string.match(playerName, "^(.-)" .. _mfPlanetFloorSeparator)
+			return MFFloor, floorPlayer or playerName
+		end
 	end
 	return nil, nil
 end
@@ -301,8 +322,11 @@ end
 -- Return the Mobile Factory from a LuaSurface --
 function getMFBySurface(surface)
 	for _, MF in pairs(storage.MFTable) do
-		if MF.fS == surface or MF.ccS == surface then
+		if MF.fS == surface or MF.ccS == surface or MF.gdS == surface or MF.edS == surface then
 			return MF
+		end
+		for _, planetFloor in pairs(MF.planetFloors or {}) do
+			if planetFloor == surface then return MF end
 		end
 	end
 end
@@ -514,7 +538,7 @@ function createProductsList()
 				table.insert(storage.fluidsTable, prototype.name)
 			end
 			for _, product in pairs(prototype.mineable_properties.products) do
-				table.insert(productsTable, {name=product.name, type=product.type, amount=product.amount, min=product.amount_min, max=product.amount_max, probability=product.probability})
+				table.insert(productsTable, {name=product.name, type=product.type, amount=product.amount, min=product.amount_min, max=product.amount_max, probability=product.independent_probability or 1})
 			end
 			storage.ResourcesProductsTable[prototype.name] = productsTable
 		end

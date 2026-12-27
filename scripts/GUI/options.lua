@@ -121,6 +121,10 @@ function GUI.readOptions(option, player)
 		remote.call("EryaCom", "showDebug", option.state)
 	end
 
+	if name == "Opt.GUI.GunDeckDebugOption" then
+		MFPlayer.varTable.gunDeckDebug = option.state
+	end
+
 	------------------- Update the Option GUI -------------------
 	if GUITable ~= nil and GUITable.gui ~= nil and GUITable.gui.valid == true and option.type ~= "textfield" and option.type ~= "drop-down" then
 		GUI.updateOptionGUI(GUITable)

@@ -4,7 +4,7 @@
 local CC = {}
 CC.name = "ControlCenter"
 CC.type = "technology"
-CC.icon = "__Mobile_Factory_Graphics__/graphics/icons/ControlCenterT.png"
+CC.icon = "__Mobile_Factory__/graphics/icons/ControlCenterT.png"
 CC.icon_size = 256
 CC.unit = {
 	count=300,
@@ -29,7 +29,7 @@ ca1T.icons =
 	{
 		-- F2: tutorial-grid graphics removed; replaced with lab-dark-1
 		-- {icon="__base__/graphics/terrain/tutorial-grid/tutorial-grid-o.png", tint={32,165,3}}
-		{icon="__base__/graphics/terrain/lab-tiles/lab-dark-1.png", tint={32,165,3}}
+		{icon="__base__/graphics/terrain/lab-tiles/lab-dark-1.png", icon_size=32, tint={32,165,3}}
 	}
 ca1T.icon_size = 32
 ca1T.unit = {
@@ -52,7 +52,7 @@ ca2T.icons =
 	{
 		-- F2: tutorial-grid graphics removed; replaced with lab-dark-1
 		-- {icon="__base__/graphics/terrain/tutorial-grid/tutorial-grid-o.png", tint={32,165,3}}
-		{icon="__base__/graphics/terrain/lab-tiles/lab-dark-1.png", tint={32,165,3}}
+		{icon="__base__/graphics/terrain/lab-tiles/lab-dark-1.png", icon_size=32, tint={32,165,3}}
 	}
 ca2T.icon_size = 32
 ca2T.unit = {

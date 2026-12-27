@@ -4,7 +4,7 @@
 local jdE = {}
 jdE.type = "accumulator"
 jdE.name = "JumpDrive"
-jdE.icon = "__Mobile_Factory_Graphics__/graphics/entity/JumpDriveI.png"
+jdE.icon = "__Mobile_Factory__/graphics/entity/JumpDriveI.png"
 jdE.order = "JumpDrive"
 jdE.icon_size = 128
 -- jdE.flags = {"placeable-neutral", "player-creation"}
@@ -31,52 +31,47 @@ jdE.energy_source =
   render_no_power_icon = false,
   render_no_network_icon = false
 }
-jdE.charge_cooldown = 0
-jdE.charge_light = nil
-jdE.discharge_animation = nil
-jdE.discharge_cooldown = 0
-jdE.discharge_light = nil
 jdE.vehicle_impact_sound = { filename = "__base__/sound/car-metal-impact.ogg", volume = 0.65 }
 jdE.working_sound = nil
-jdE.charge_animation = nil
-jdE.picture = {
-    layers =
+jdE.chargable_graphics =
+{
+    picture =
     {
-      {
-        filename = "__Mobile_Factory_Graphics__/graphics/entity/JumpDriveG.png",
-        priority = "high",
-        width = 600,
-        height = 600,
-        -- shift = {0.5,-0.3},
-        scale = 1/2.25,
-        draw_as_glow = true
-      },
-      {
-        filename = "__Mobile_Factory_Graphics__/graphics/entity/JumpDriveE.png",
-        priority = "high",
-        width = 600,
-        height = 600,
-        -- shift = {0.5,-0.3},
-        scale = 1/2.25
-      },
-      {
-          filename = "__Mobile_Factory_Graphics__/graphics/entity/JumpDriveS.png",
-          priority = "high",
-          width = 600,
-          height = 600,
-          -- shift = {0.5,-0.3},
-          draw_as_shadow = true,
-          scale = 1/2.25
-      }
+        layers =
+        {
+          {
+            filename = "__Mobile_Factory__/graphics/entity/JumpDriveG.png",
+            priority = "high",
+            width = 600,
+            height = 600,
+            scale = 1/2.25,
+            draw_as_glow = true
+          },
+          {
+            filename = "__Mobile_Factory__/graphics/entity/JumpDriveE.png",
+            priority = "high",
+            width = 600,
+            height = 600,
+            scale = 1/2.25
+          },
+          {
+            filename = "__Mobile_Factory__/graphics/entity/JumpDriveS.png",
+            priority = "high",
+            width = 600,
+            height = 600,
+            draw_as_shadow = true,
+            scale = 1/2.25
+          }
+        }
     }
-  }
+}
 data:extend{jdE}
 
 -- Technology --
 local jdT = {}
 jdT.name = "JumpDrive"
 jdT.type = "technology"
-jdT.icon = "__Mobile_Factory_Graphics__/graphics/entity/JumpDriveI.png"
+jdT.icon = "__Mobile_Factory__/graphics/entity/JumpDriveI.png"
 jdT.icon_size = 128
 jdT.unit = {
 	count=10,

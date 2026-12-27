@@ -4,9 +4,9 @@
 local ocI = {}
 ocI.type = "item"
 ocI.name = "Oxycoal"
-ocI.icon = "__Mobile_Factory_Graphics__/graphics/icons/Oxycoal.png"
+ocI.icon = "__Mobile_Factory__/graphics/icons/Oxycoal.png"
 ocI.icon_size = 64
-ocI.fuel_category = "chemical"
+ocI.fuel_categories = {"chemical"}
 ocI.fuel_value = "15MJ"
 ocI.subgroup = "Resources"
 ocI.order = "h"
@@ -19,7 +19,7 @@ ocR.type = "recipe"
 ocR.name = "Oxycoal"
 ocR.energy_required = 5
 ocR.enabled = false
-ocR.category = "Elements"
+ocR.categories = {"Elements"}
 ocR.ingredients =
     {
 		{type="fluid", name="mfOxygen", amount=150},
@@ -32,7 +32,7 @@ data:extend{ocR}
 local ocT = {}
 ocT.name = "Oxycoal"
 ocT.type = "technology"
-ocT.icon = "__Mobile_Factory_Graphics__/graphics/icons/Oxycoal.png"
+ocT.icon = "__Mobile_Factory__/graphics/icons/Oxycoal.png"
 ocT.icon_size = 64
 ocT.unit = {
 	count=800,

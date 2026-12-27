@@ -125,7 +125,9 @@ function UpSys.update(event)
     -- If more objects can be updated --
 	if valid(obj) == true and obj.update ~= nil then
       if updated <= storage.entsUpPerTick then
-        if mfCall(obj.update, obj, event) == true then
+        -- Objects on a level at rest or in a contracted area are frozen (Dimensional Anchor, design document §22) --
+        local frozen = obj.ent ~= nil and obj.ent.valid == true and ((storage.mfFrozenSurfaces ~= nil and storage.mfFrozenSurfaces[obj.ent.surface.index] ~= nil) or ANC.isContracted(obj.ent))
+        if frozen == false and mfCall(obj.update, obj, event) == true then
           game.print({"gui-description.UpSysupdateEntity_Failed", obj.ent.name})
         end
         updated = updated + 1

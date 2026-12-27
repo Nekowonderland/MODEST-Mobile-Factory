@@ -89,6 +89,32 @@ createTechnology("SodiumHydration", {580, 2, {{"DimensionalSample",1}}}, {"SaltD
 createRecipe("UraniumLiquefaction", {{"item", "uranium-ore", 5},{"fluid", "DimensionalFluid", 5}}, {{"fluid", "mfUranium", 10}})
 createTechnology("UraniumLiquefaction", {520, 2, {{"DimensionalSample",1}}}, {"DimensionalPlant"}, {"UraniumLiquefaction"})
 
+-- Dimensional Ore liquefaction (runs on the Dimensional Plant, simple 1:10) --
+local dlR = {}
+dlR.type = "recipe"
+dlR.name = "DimensionalLiquefaction"
+dlR.categories = {"Elements"}
+dlR.subgroup = "Elements"
+dlR.energy_required = 1
+dlR.enabled = false
+dlR.ingredients = {{type="item", name="DimensionalOre", amount=1}}
+dlR.results = {{type="fluid", name="DimensionalFluid", amount=10}}
+data:extend{dlR}
+
+local dlT = {}
+dlT.name = "DimensionalLiquefaction"
+dlT.type = "technology"
+dlT.icon = "__Mobile_Factory__/graphics/resources/DimensionalFluidI.png"
+dlT.icon_size = 64
+dlT.unit = {
+	count=300,
+	time=2,
+	ingredients={{"DimensionalSample", 1}}
+}
+dlT.prerequisites = {"DimensionalPlant"}
+dlT.effects = {{type="unlock-recipe", recipe="DimensionalLiquefaction"}}
+data:extend{dlT}
+
 -- Logistic Science Pack --
 createRecipe("LogisticSciencePack", {{"fluid", "mfHydrogen", 30}, {"fluid", "mfChlorine", 10}}, {{"item", "logistic-science-pack", 1}})
 createTechnology("LogisticSciencePack", {600, 2, {{"DimensionalSample",1}}}, {"DimensionalPlant"}, {"LogisticSciencePack"})

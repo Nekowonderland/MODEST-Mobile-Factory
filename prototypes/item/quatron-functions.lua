@@ -9,12 +9,14 @@ qI = {}
 qI.name = "Quatron" .. tonumber(level)
 qI.type = "item"
 qI.stack_size = 50
-qI.icon = "__Mobile_Factory_Graphics__/graphics/icons/QuatronCell.png"
+qI.icon = "__Mobile_Factory__/graphics/icons/QuatronCell.png"
 qI.icon_size = 64
 qI.subgroup = "Quatrons"
-qI.fuel_category = "chemical"
-qI.fuel_value = tostring(5 * (level*_mfQuatronScalePower)) .. "MJ"
-qI.fuel_acceleration_multiplier = level
+qI.fuel_categories = {"chemical"}
+-- Same level scaling as everywhere else (level ^ _mfQuatronScalePower): level 1 = 5 MJ, level 20 = 245 MJ --
+qI.fuel_value = string.format("%.2fMJ", 5 * (level ^ _mfQuatronScalePower))
+-- Acceleration from x1 (level 1) up to x2.5 (level 20), like nuclear fuel at the top --
+qI.fuel_acceleration_multiplier = 1 + 1.5 * (level - 1) / 19
 qI.fuel_glow_color = {102/255, 0, 102/255}
 if level < 10 then qI.order = "a0" .. tonumber(level) else qI.order = "a" .. tonumber(level) end
 data:extend{qI}
@@ -24,7 +26,7 @@ local qF = {}
 qF.name = "LiquidQuatron" .. tonumber(level)
 qF.type = "fluid"
 qF.auto_barrel = false
-qF.icon = "__Mobile_Factory_Graphics__/graphics/icons/FluidQuatron.png"
+qF.icon = "__Mobile_Factory__/graphics/icons/FluidQuatron.png"
 qF.icon_size = 32
 qF.default_temperature = 20
 qF.max_temperature = 100
@@ -39,9 +41,9 @@ lqR = {}
 lqR.name = "LiquidQuatron" .. tonumber(level)
 lqR.type = "recipe"
 -- lqR.order = "b"
-lqR.icon = "__Mobile_Factory_Graphics__/graphics/icons/FluidQuatron.png"
+lqR.icon = "__Mobile_Factory__/graphics/icons/FluidQuatron.png"
 lqR.icon_size = 32
-lqR.category = "Elements"
+lqR.categories = {"Elements"}
 lqR.subgroup = "Quatrons"
 lqR.energy_required = level
 lqR.enabled = false
@@ -56,9 +58,9 @@ data:extend{lqR}
 qcR = {}
 qcR.name = "Quatron" .. tonumber(level)
 qcR.type = "recipe"
-qcR.icon = "__Mobile_Factory_Graphics__/graphics/icons/QuatronCell.png"
+qcR.icon = "__Mobile_Factory__/graphics/icons/QuatronCell.png"
 qcR.icon_size = 64
-qcR.category = "Elements"
+qcR.categories = {"Elements"}
 qcR.subgroup = "QuatronsToCell"
 qcR.energy_required = 2
 qcR.enabled = false
@@ -70,9 +72,9 @@ data:extend{qcR}
 clqR = {}
 clqR.name = "CellToLiquidQuatron" .. tonumber(level)
 clqR.type = "recipe"
-clqR.icon = "__Mobile_Factory_Graphics__/graphics/icons/CellToFluidQuatron.png"
+clqR.icon = "__Mobile_Factory__/graphics/icons/CellToFluidQuatron.png"
 clqR.icon_size = 32
-clqR.category = "Elements"
+clqR.categories = {"Elements"}
 clqR.subgroup = "CellToQuatrons"
 clqR.energy_required = 2
 clqR.enabled = false
@@ -95,7 +97,7 @@ function createQuatronTechnology()
 	qT = {}
 	qT.name = "Quatron"
 	qT.type = "technology"
-	qT.icon = "__Mobile_Factory_Graphics__/graphics/icons/QuatronCell.png"
+	qT.icon = "__Mobile_Factory__/graphics/icons/QuatronCell.png"
 	qT.icon_size = 64
 	qT.prerequisites = {"DimensionalPlant", "DimensionalCrystal"}
 	qT.unit = {

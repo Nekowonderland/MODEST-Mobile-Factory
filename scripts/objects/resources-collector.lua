@@ -2,6 +2,20 @@
 
 RCL = {}
 
+-- Cache per Resource-prototype-name whether mining it requires an external Fluid (e.g. Angel's
+-- Infinite Ores need Hydrofluoric Acid) - the verdict never changes at runtime, and
+-- prototype.mineable_properties allocates a fresh table on every access.
+local requiredFluidCache = {}
+local function resourceRequiresFluid(name)
+	local cached = requiredFluidCache[name]
+	if cached == nil then
+		local mineable = prototypes.entity[name].mineable_properties
+		cached = mineable ~= nil and mineable.required_fluid ~= nil
+		requiredFluidCache[name] = cached
+	end
+	return cached
+end
+
 -- Constructor --
 function RCL.new(ent)
 
@@ -29,6 +43,7 @@ function RCL.new(ent)
 	t.consumption = 0
 	t.collectOres = true
 	t.collectFluids = true
+	t.resourceFilters = {} -- [slot] = resource entity name, collected first (slot 1 first) --
 	t.outOfQuatron = false
 	t.inventoryFull = false
 	t.energyCharge = 0
@@ -80,6 +95,7 @@ end
 -- Copy Settings --
 function RCL.copySettings(obj1, obj2)
 	obj1.selectedInv = obj2.selectedInv
+	obj1.resourceFilters = table.deepcopy(obj2.resourceFilters or {})
 end
 
 -- Item Tags to Content --
@@ -104,14 +120,19 @@ function RCL.settingsToBlueprintTags(obj)
 	else
 		tags["SelectedInv"] = obj.selectedInv or -3
 	end
+	tags["ResourceFilters"] = obj.resourceFilters
 	return tags
 end
 
 -- Blueprint Tags To Settings --
 function RCL.blueprintTagsToSettings(obj, tags)
+	obj.resourceFilters = {}
+	for slot, name in pairs(tags["ResourceFilters"] or {}) do
+		if prototypes.entity[name] ~= nil then obj.resourceFilters[tonumber(slot)] = name end
+	end
 	obj.selectedInv = tags["SelectedInv"]
 	if obj.selectedInv == -3 then obj.selectedInv = nil end
-	if obj.selectedInv > 0 then
+	if obj.selectedInv ~= nil and obj.selectedInv > 0 then
 		for _, deepStorage in pairs(obj.dataNetwork.DSRTable) do
 			if valid(deepStorage) == true then
 				if obj.selectedInv == deepStorage.ID then
@@ -123,7 +144,19 @@ function RCL.blueprintTagsToSettings(obj, tags)
 end
 
 -- Tooltip Infos --
+-- Make sure the hidden fluid tank exists (it can get lost, e.g. by a migration): reuse one at the --
+-- position or create a new one --
+function RCL.checkTank(obj)
+	if obj.tank ~= nil and obj.tank.valid == true then return end
+	obj.tank = nil
+	if obj.ent == nil or obj.ent.valid == false then return end
+	local found = obj.ent.surface.find_entities_filtered{name="ResourcesCollectorTank", position=obj.ent.position, radius=0.5, limit=1}
+	obj.tank = found[1] or obj.ent.surface.create_entity{name="ResourcesCollectorTank", position=obj.ent.position, force=obj.ent.force}
+end
+
 function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
+
+	RCL.checkTank(obj)
 
 	-- Create the Data Network Frame --
 	DN.addDataNetworkFrame(GUITable, mainFrame, obj, justCreated)
@@ -203,6 +236,16 @@ function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
 		state = obj.collectFluids == true and "right" or "left"
 		GAPI.addSwitch(GUITable, "R.C.L.CollectFluids", collectFluidFlow, {"gui-description.No"}, {"gui-description.Yes"}, nil, nil, state, false, {ID=obj.ent.unit_number})
 
+		-- Add the priority Filters: these Resources are collected first --
+		GAPI.addLabel(GUITable, "", settingsFrame, {"gui-description.RCLPriorityFilter"}, nil, {"gui-description.RCLPriorityFilterTT"}, false, nil, _mfLabelType.yellowTitle)
+		local filterFlow = GAPI.addFlow(GUITable, "", settingsFrame, "horizontal")
+		for slot = 1, _mfRCLFilterSlots do
+			local filter = GAPI.addFilter(GUITable, "R.C.L.Filter" .. slot, filterFlow, {"gui-description.RCLPriorityFilterTT"}, false, "entity", 32, {ID=obj.ent.unit_number, slot=slot})
+			filter.elem_filters = {{filter="type", type="resource"}}
+			local name = obj.resourceFilters and obj.resourceFilters[slot]
+			if name ~= nil and prototypes.entity[name] ~= nil then filter.elem_value = name end
+		end
+
 		------------------------------------------------------ DEEP STORAGE SELECTION ------------------------------------------------------
 
 		-- Create the Select Storage Label --
@@ -236,9 +279,9 @@ function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
 
 				-- Create the Name --
 				if item ~= nil then
-					table.insert(invs, {"", "[img=item/"..item.."] ", prototypes.item[item].localised_name, " - ", deepStorage.ID})
+					table.insert(invs, {"", "[img=item/"..item.."] ", prototypes.item[item].localised_name, " - ", tostring(deepStorage.ID)})
 				else
-					table.insert(invs, {"", "", {"gui-description.Empty"}, " - ", deepStorage.ID})
+					table.insert(invs, {"", "", {"gui-description.Empty"}, " - ", tostring(deepStorage.ID)})
 				end
 
 				-- Check if the Deep Storage is selected --
@@ -290,9 +333,9 @@ function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
 
 				-- Create the Name --
 				if fluid ~= nil then
-					table.insert(invs, {"", "[img=fluid/"..fluid.."] ", prototypes.fluid[fluid].localised_name, " - ", deepTank.ID})
+					table.insert(invs, {"", "[img=fluid/"..fluid.."] ", prototypes.fluid[fluid].localised_name, " - ", tostring(deepTank.ID)})
 				else
-					table.insert(invs, {"", "", {"gui-description.Empty"}, " - ", deepTank.ID})
+					table.insert(invs, {"", "", {"gui-description.Empty"}, " - ", tostring(deepTank.ID)})
 				end
 
 				-- Check if the Deep Tank is selected --
@@ -376,33 +419,33 @@ function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
 	local fluidsTT4 = {"gui-description.Empty"}
 
 	-- Get the Fluid 1 --
-	if obj.tank ~= nil and obj.tank.fluidbox[1] ~= nil then
-		fluidsName1 = obj.tank.fluidbox[1].name
-		fluidsAmount1 = obj.tank.fluidbox[1].amount
+	if obj.tank ~= nil and FB.get(obj.tank, 1) ~= nil then
+		fluidsName1 = FB.get(obj.tank, 1).name
+		fluidsAmount1 = FB.get(obj.tank, 1).amount
 		fluidsColor1 = prototypes.fluid[fluidsName1].base_color
 		fluidsTT1 = {"", Util.getLocFluidName(fluidsName1), ": ", fluidsAmount1, "/", _mfRCLTankSize}
 	end
 
 	-- Get the Fluid 2 --
-	if obj.tank ~= nil and obj.tank.fluidbox[2] ~= nil then
-		fluidsName2 = obj.tank.fluidbox[2].name
-		fluidsAmount2 = obj.tank.fluidbox[2].amount
+	if obj.tank ~= nil and FB.get(obj.tank, 2) ~= nil then
+		fluidsName2 = FB.get(obj.tank, 2).name
+		fluidsAmount2 = FB.get(obj.tank, 2).amount
 		fluidsColor2 = prototypes.fluid[fluidsName2].base_color
 		fluidsTT2 = {"", Util.getLocFluidName(fluidsName2), ": ", fluidsAmount2, "/", _mfRCLTankSize}
 	end
 
 	-- Get the Fluid 3 --
-	if obj.tank ~= nil and obj.tank.fluidbox[3] ~= nil then
-		fluidsName3 = obj.tank.fluidbox[3].name
-		fluidsAmount3 = obj.tank.fluidbox[3].amount
+	if obj.tank ~= nil and FB.get(obj.tank, 3) ~= nil then
+		fluidsName3 = FB.get(obj.tank, 3).name
+		fluidsAmount3 = FB.get(obj.tank, 3).amount
 		fluidsColor3 = prototypes.fluid[fluidsName3].base_color
 		fluidsTT3 = {"", Util.getLocFluidName(fluidsName3), ": ", fluidsAmount3, "/", _mfRCLTankSize}
 	end
 
 	-- Get the Fluid 4 --
-	if obj.tank ~= nil and obj.tank.fluidbox[4] ~= nil then
-		fluidsName4 = obj.tank.fluidbox[4].name
-		fluidsAmount4 = obj.tank.fluidbox[4].amount
+	if obj.tank ~= nil and FB.get(obj.tank, 4) ~= nil then
+		fluidsName4 = FB.get(obj.tank, 4).name
+		fluidsAmount4 = FB.get(obj.tank, 4).amount
 		fluidsColor4 = prototypes.fluid[fluidsName4].base_color
 		fluidsTT4 = {"", Util.getLocFluidName(fluidsName4), ": ", fluidsAmount4, "/", _mfRCLTankSize}
 	end
@@ -436,10 +479,16 @@ function RCL.update(obj)
         RCL.remove(obj)
         return
     end
+    RCL.checkTank(obj)
 
-	-- Try to get Quatron from the Network Access Point --
-	if EI.energy(obj) <= 100 and obj.networkAccessPoint ~= nil then
-		local chargeToBorrow = math.min(EI.energy(obj.networkAccessPoint), EI.maxEnergy(obj) - EI.energy(obj))
+	-- Try to get Quatron from the Network Access Point: only what ~_mfRCLBorrowSeconds of work need --
+	-- (3 Quatron per resource field and update, floor(level) fields, 60/_mfRCLUpdateTick updates/s), --
+	-- refilled when half of it is used, and at most _mfRCLBorrowShare of the AP's Quatron --
+	local ap = obj.networkAccessPoint
+	local level = math.max(1, math.floor(math.max(EI.energyLevel(obj) or 1, ap ~= nil and EI.energyLevel(ap) or 1)))
+	local need = 3 * level * (60 / _mfRCLUpdateTick) * _mfRCLBorrowSeconds
+	if ap ~= nil and valid(ap) and EI.energy(obj) < need / 2 then
+		local chargeToBorrow = math.floor(math.min(need - EI.energy(obj), EI.maxEnergy(obj) - EI.energy(obj), EI.energy(ap) * _mfRCLBorrowShare))
 		if chargeToBorrow > 0 then
 			local added = RCL.addQuatron(obj, chargeToBorrow, EI.energyLevel(obj.networkAccessPoint))
 			EI.removeEnergy(obj.networkAccessPoint, added)
@@ -451,12 +500,7 @@ function RCL.update(obj)
     RCL.collectResources(obj)
 
 	-- Try to find a Network Access Point if needed --
-	if valid(obj.networkAccessPoint) == false or obj.dataNetwork ~= obj.networkAccessPoint.dataNetwork then
-		obj.networkAccessPoint = obj.dataNetwork:getCloserNAP(obj)
-		if obj.networkAccessPoint ~= nil then
-			obj.networkAccessPoint.objTable[obj.ent.unit_number] = obj
-		end
-	end
+	CN.updateAccessPoint(obj, true)
 
 	-- Send the Ores to the Data Network --
 	if game.tick - obj.lastOreDNSend > 79 then
@@ -509,16 +553,48 @@ function RCL.scanResources(obj, entity)
 	-- Calculate the Radius --
 	local area = {{entity.position.x-_mfRCLRadius,entity.position.y-_mfRCLRadius},{entity.position.x+_mfRCLRadius,entity.position.y+_mfRCLRadius}}
 
-	-- Check what have to be collected --
-	if obj.collectOres == true and obj.collectFluids == true then
-		-- Collect every Resources --
-		obj.resourcesTable = entity.surface.find_entities_filtered{area=area, type="resource", limit=EI.energyLevel(obj)}
-	elseif obj.collectOres == true and obj.collectFluids == false then
-		-- Collect Ores Only --
-		obj.resourcesTable = entity.surface.find_entities_filtered{area=area, type="resource", name=storage.oresTable, limit=EI.energyLevel(obj)}
-	elseif obj.collectOres == false and obj.collectFluids == true then
-		-- Collect Fluids Only --
-		obj.resourcesTable = entity.surface.find_entities_filtered{area=area, type="resource", name=storage.fluidsTable, limit=EI.energyLevel(obj)}
+	-- Check what have to be collected - the limit is applied below, after filtering out
+	-- Resources that require an external Fluid to be mined (e.g. Angel's Infinite Ores), so a
+	-- limited scan doesn't get filled up with unusable Resources while ignoring usable ones --
+	-- Priority of a Resource: its filter slot (1 = first), the filtered Resources are collected even if --
+	-- the Ores/Fluids switch is off; everything else comes after them (or not at all, see the switches) --
+	local priority = {}
+	for slot, name in pairs(obj.resourceFilters or {}) do
+		if priority[name] == nil or slot < priority[name] then priority[name] = slot end
+	end
+	local others = _mfRCLFilterSlots + 1
+	local isOre, isFluid = {}, {}
+	for _, name in pairs(storage.oreTable or {}) do isOre[name] = true end
+	for _, name in pairs(storage.fluidsTable or {}) do isFluid[name] = true end
+	if next(priority) == nil and obj.collectOres ~= true and obj.collectFluids ~= true then return end
+	local found = entity.surface.find_entities_filtered{area=area, type="resource"}
+
+	-- Keep the best `limit` Resources: by priority, then nearest first (the Collector works from the inside --
+	-- out). Only Resources that can be mined without an external Fluid Input - the Resources Collector has --
+	-- no way to supply one (e.g. Angel's Infinite Ores require a Fluid like Hydrofluoric Acid to mine, which --
+	-- would otherwise get collected for free forever) --
+	local limit = math.floor(EI.energyLevel(obj))
+	local px, py = entity.position.x, entity.position.y
+	local best = {}
+	for _, resourcePath in pairs(found) do
+		local name = resourcePath.name
+		local prio = priority[name]
+		local allowed = (obj.collectOres == true and obj.collectFluids == true) or (obj.collectOres == true and isOre[name]) or (obj.collectFluids == true and isFluid[name])
+		if prio == nil and allowed then prio = others end
+		if prio ~= nil and resourceRequiresFluid(name) == false then
+			local pos = resourcePath.position
+			local score = prio * 1e9 + (pos.x - px) ^ 2 + (pos.y - py) ^ 2
+			if #best < limit or score < best[#best].score then
+				-- Insert sorted into the small list of the best ones --
+				local i = #best + 1
+				while i > 1 and best[i - 1].score > score do i = i - 1 end
+				table.insert(best, i, {score=score, ent=resourcePath})
+				if #best > limit then table.remove(best) end
+			end
+		end
+	end
+	for _, entry in ipairs(best) do
+		table.insert(obj.resourcesTable, entry.ent)
 	end
 
 end
@@ -556,6 +632,18 @@ function RCL.collectResources(obj)
 			goto continue
 		end
 
+		-- Drain stale Paths that require an external Fluid Input to mine (e.g. from a scan done
+		-- before this check existed) - this drops the table below the scan limit so the next
+		-- scanResources() call (RCL.update) picks up usable Resources instead --
+		if resourceRequiresFluid(resourcesPath.name) == true then
+			for k, op in pairs(obj.resourcesTable) do
+				if op == resourcesPath then
+					table.remove(obj.resourcesTable, k)
+				end
+			end
+			goto continue
+		end
+
         -- Calculate the amout of Resources that will be extracted --
         local resourcesExtracted = math.min(toExtract, resourcesPath.amount)
 
@@ -583,7 +671,9 @@ function RCL.collectResources(obj)
 				-- Register the amount inserted if this is the main Product --
 				added = math.max(inserted, added)
 				-- Create the Projectile --
-				obj.ent.surface.create_entity{name="RCLProjectile-" .. product.name, position=resourcesPath.position, target=obj.ent, speed=0.1, max_range=999, force=obj.ent.force}
+				if prototypes.entity["RCLProjectile-" .. product.name] then
+					obj.ent.surface.create_entity{name="RCLProjectile-" .. product.name, position=resourcesPath.position, target=obj.ent, speed=0.1, max_range=999, force=obj.ent.force}
+				end
 				obj.inventoryFull = false
 			else
 				obj.inventoryFull = true
@@ -640,10 +730,10 @@ function RCL.sendOreToDN(obj)
 	if MFTooFar == false then
 		target = obj.MF.ent
 	end
-	if MFTooFar == false and valid(obj.networkAccessPoint) and EI.energy(obj.networkAccessPoint) > 0 and Util.distance(obj.ent.position, obj.MF.ent.position) > Util.distance(obj.ent.position, obj.networkAccessPoint.ent.position) then
+	if MFTooFar == false and CN.isPowered(obj.networkAccessPoint) and Util.distance(obj.ent.position, obj.MF.ent.position) > Util.distance(obj.ent.position, obj.networkAccessPoint.ent.position) then
 		target = obj.networkAccessPoint.ent
 	end
-	if MFTooFar == true and valid(obj.networkAccessPoint) and EI.energy(obj.networkAccessPoint) > 0 then
+	if MFTooFar == true and CN.isPowered(obj.networkAccessPoint) then
 		target = obj.networkAccessPoint.ent
 	end
 
@@ -673,7 +763,7 @@ function RCL.sendOreToDN(obj)
 	-- If the Selected Inventory is Auto --
 	if obj.selectedInv == -1 then
 		-- Get all Items inside the Resource Collector Inventory --
-		for item, count in pairs(inv.get_contents()) do
+		for item, count in pairs(Util.getContentsFlat(inv)) do
 			-- Check all Deep Storages --
 			for _, dsr in pairs(obj.dataNetwork.DSRTable) do
 				-- Try to send the Items to the Deep Storage --
@@ -693,7 +783,7 @@ function RCL.sendOreToDN(obj)
 	-- If the Selected Inventory is Data Network --
 	if obj.selectedInv == -2 then
 		-- Get all Items inside the Ore Cleaner Inventory --
-		for item, count in pairs(inv.get_contents()) do
+		for item, count in pairs(Util.getContentsFlat(inv)) do
 			-- Check all Deep Storages --
 			for _, dsr in pairs(obj.dataNetwork.DSRTable) do
 				-- Try to send the Items to the Deep Storage --
@@ -743,10 +833,10 @@ function RCL.sendFluidToDN(obj)
 	if MFTooFar == false then
 		target = obj.MF.ent
 	end
-	if MFTooFar == false and valid(obj.networkAccessPoint) and EI.energy(obj.networkAccessPoint) > 0 and Util.distance(obj.ent.position, obj.MF.ent.position) > Util.distance(obj.ent.position, obj.networkAccessPoint.ent.position) then
+	if MFTooFar == false and CN.isPowered(obj.networkAccessPoint) and Util.distance(obj.ent.position, obj.MF.ent.position) > Util.distance(obj.ent.position, obj.networkAccessPoint.ent.position) then
 		target = obj.networkAccessPoint.ent
 	end
-	if MFTooFar == true and valid(obj.networkAccessPoint) and EI.energy(obj.networkAccessPoint) > 0 then
+	if MFTooFar == true and CN.isPowered(obj.networkAccessPoint) then
 		target = obj.networkAccessPoint.ent
 	end
 
@@ -767,7 +857,7 @@ function RCL.sendFluidToDN(obj)
 		local inserted = dtk:addFluid{name=fluidName, amount=math.min(fluidCount, dtk:availableSpace())}
 		-- Remove the Items from the Inventory --
 		if inserted > 0 then
-			obj.tank.remove_fluid{name=fluidName, amount=inserted}
+			obj.tank.extract_fluid{name=fluidName, amount=inserted}
 			-- Create the Projectile --
 			RCL.createOreBeam(obj, fluidName, target)
 		end
@@ -783,7 +873,7 @@ function RCL.sendFluidToDN(obj)
 				local inserted = dtk:addFluid{name=fluid, amount=math.min(count, dtk:availableSpace())}
 				-- Remove the Fluids from the Inventory --
 				if inserted > 0 then
-					obj.tank.remove_fluid{name=fluid, amount=inserted}
+					obj.tank.extract_fluid{name=fluid, amount=inserted}
 					-- Create the Projectile --
 					RCL.createOreBeam(obj, fluid, target)
 				end
@@ -821,6 +911,16 @@ function RCL.interaction(event, MFPlayer)
 		obj.dataNetwork = selectedMF.dataNetwork
 		-- Remove the Selected Inventory --
 		obj.selectedInv = nil
+		return
+	end
+
+	-- Priority Filter --
+	if string.find(event.element.name, "R.C.L.Filter", 1, true) then
+		local obj = storage.objectsTable[event.element.tags.ID]
+		if obj == nil then return end
+		obj.resourceFilters = obj.resourceFilters or {}
+		obj.resourceFilters[event.element.tags.slot] = event.element.elem_value
+		RCL.scanResources(obj, obj.ent)
 		return
 	end
 
@@ -947,7 +1047,9 @@ end
 function RCL.createOreBeam(obj, itemName, target)
 	local positionX = obj.ent.position.x + (math.random(-200, 200)/100)
 	local positionY = obj.ent.position.y + (math.random(-200, 200)/100)
-	obj.ent.surface.create_entity{name="RCLProjectile-" .. itemName, position={positionX,positionY}, target=target, speed=0.25, max_range=999, force=obj.ent.force}
+	if prototypes.entity["RCLProjectile-" .. itemName] then
+		obj.ent.surface.create_entity{name="RCLProjectile-" .. itemName, position={positionX,positionY}, target=target, speed=0.25, max_range=999, force=obj.ent.force}
+	end
 end
 
 -- Add Quatron (Return the amount added) --

@@ -11,6 +11,11 @@ MF = {
 	lastPosY = 0,
 	fS = nil,
 	ccS = nil,
+	gdS = nil,
+	edS = nil, -- Energy Deck surface (design document §21.7)
+	terminals = nil, -- [surface field "fS"/"ccS"/"gdS"/"edS"/"pf_<planet>"] = terminal entity (scripts/objects/terminal.lua)
+	planetFloors = nil, -- [planet] = planet floor surface, also stored as self["pf_<planet>"] (utils/surface.lua)
+	originPlanet = nil, -- planet the starting levels were folded out of
 	II = nil,
 	dataNetwork = nil,
 	networkController = nil,
@@ -40,12 +45,15 @@ MF = {
 	deployed = false,
 	slots = nil, -- [slotID]{entity, way}
 	deployedEnts = nil, -- [slotID]{inEntity, outEntity, way}
+	innerAccs = nil,   -- [slotID] persistent inner accumulators (factory battery)
+	innerEnts = nil,   -- [slotID] persistent inner entities (belts, poles, pipes ...)
 	-- syncAreaID = 0,
 	-- syncAreaInsideID = 0,
 	-- syncAreaEnabled = true,
 	-- syncAreaScanned = false,
 	clonedResourcesTable = nil, -- {original, cloned}
-	varTable = nil
+	varTable = nil,
+	gunDeck = nil
 }
 
 -- Constructor --
@@ -65,6 +73,9 @@ function MF:new(args)
 	t.varTable.allowedPlayers = t.varTable.allowedPlayers or {}
 	t.slots = t.slots or {}
 	t.deployedEnts = t.deployedEnts or {}
+	t.innerAccs = t.innerAccs or {}
+	t.innerEnts = t.innerEnts or {}
+	t.gunDeck = t.gunDeck or {turrets = {}}
 
 	if player then
 		storage.MFTable[player.name] = t
@@ -101,6 +112,16 @@ function MF:construct(object)
 	self.ent = object
 	if self.fS == nil or self.fS.valid == false then self.fS = nil createMFSurface(self) end
 	if self.ccS == nil or self.ccS.valid == false then self.ccS = nil createControlRoom(self) end
+	-- Reconnect gdS if the surface already exists (created by prior GunDeck research)
+	if self.gdS == nil or self.gdS.valid == false then
+		self.gdS = game.get_surface(_mfGunDeckSurfaceName .. self.player) or nil
+	end
+	if self.edS == nil or self.edS.valid == false then self.edS = nil createEnergyDeckSurface(self) end
+	-- Terminals on every level, wired together (design document §21) --
+	TRM.setupMF(self)
+	-- Re-sync GunDeck turrets: preserves shotsFired/cooldown for known turrets,
+	-- adds fresh entries for new ones (handles move/redeploy and HeroTurretRedux)
+	GD.reconstruct(self)
 	storage.entsTable[object.unit_number] = self
 	self.lastSurface = object.surface
 	self.lastPosX = object.position.x
@@ -123,6 +144,13 @@ end
 
 -- Destructor --
 function MF:remove()
+	if self.pollutionEmitterEnt ~= nil and self.pollutionEmitterEnt.valid then self.pollutionEmitterEnt.destroy() end
+	for _, acc in pairs(self.innerAccs or {}) do
+		if acc ~= nil and acc.valid then acc.destroy() end
+	end
+	for _, ent in pairs(self.innerEnts or {}) do
+		if ent ~= nil and ent.valid then ent.destroy() end
+	end
 	self.ent = nil
 	-- self:removeSyncArea()
 end
@@ -207,7 +235,7 @@ function MF:getTooltipInfos(GUITable, mainFrame, justCreated)
 					elseif deepTank.inventoryFluid ~= nil then
 						itemText = {"", " (", prototypes.fluid[deepTank.inventoryFluid].localised_name, " - ", deepTank.player, ")"}
 					end
-					invs[k+1] = {"", {"gui-description.DT"}, " ", tostring(deepTank.ID), itemText}
+					invs[i] = {"", {"gui-description.DT"}, " ", tostring(deepTank.ID), itemText}
 					if self.selectedInv and self.selectedInv.entID == deepTank.entID then
 						selectedIndex = i
 					end
@@ -252,6 +280,12 @@ function MF:update(event)
 	-- Set the lastUpdate variable --
 	self.lastUpdate = game.tick
 
+	-- Once per save: grass that later generated chunks left on the levels back to VoidTile --
+	if self.voidTilesRepaired ~= true then
+		self.voidTilesRepaired = true
+		for _, key in pairs(mfLevelKeys(self)) do repairVoidTiles(self[key]) end
+	end
+
 	-- Get the current tick --
 	local tick = event.tick
 
@@ -266,14 +300,24 @@ function MF:update(event)
 	end
 	-- Check if the Mobile Factory has to TP --
 	if self.onTP and game.tick - self.tpCurrentTick > 30 then self:TPMobileFactoryPart2() end
-	-- Check the Mobile Factory --
-	if self.ent == nil or self.ent.valid == false then return end
+	-- Check the Mobile Factory (picked up or destroyed: the pollution emitter goes too) --
+	if self.ent == nil or self.ent.valid == false then
+		mfCall(MF.followPollutionEmitter, self)
+		return
+	end
 
 	-- Check if the Deployment should be removed (If the Mobile Factory is moving)
-	if (self.ent.speed ~= 0 or self.ent.orientation ~= 0) and self.deployed == true then
+	if self.ent.speed ~= 0 and self.deployed == true then
 		if mfCall(MF.repack, self) == true then
 			player.print({"gui-description.UpdateMF_MFRepackFailed", self.name})
 		end
+	end
+
+	-- Top up every Data Assembler's power buffer a little every tick (see DA:fillPower) -
+	-- deliberately every tick and not gated behind a tick%N check, so each individual
+	-- transfer stays small instead of becoming a periodic burst on the power stats graph.
+	if mfCall(MF.fillDataAssemblersPower, self) == true then
+		player.print({"gui-description.UpdateMF_FillDAPowerFailed", self.name})
 	end
 
 	--Update all lasers --
@@ -299,6 +343,9 @@ function MF:update(event)
 		player.print({"gui-description.UpdateMF_UpdateShieldFailed", self.name})
 	end
 	-- Update Pollution --
+	if event.tick%_eventTick60 == 0 then
+		mfCall(MF.followPollutionEmitter, self)
+	end
 	if event.tick%_eventTick1200 == 0 then
 		if mfCall(MF.updatePollution, self) == true then
 			player.print({"gui-description.UpdateMF_UpdatePollutionFailed", self.name})
@@ -322,8 +369,28 @@ function MF:update(event)
 			player.print({"gui-description.UpdateMF_UpdateDeploymentFailed", self.name})
 		end
 	end
+	-- Update Gun Deck combat --
+	if event.tick%_eventTick30 == 0 then
+		if mfCall(GD.updateCombat, self) == true then
+			player.print({"gui-description.UpdateMF_GunDeckFailed", self.name})
+		end
+	end
 	-- Update the Sync Area --
 	-- if tick%_eventTick30 == 0 then self:updateSyncArea() end
+end
+
+-- Call DA:fillPower() on every Data Assembler belonging to this MF, once per tick. See
+-- DA:new()/DA:remove() for how DAs register/unregister themselves in self.dataAssemblers,
+-- and DA:fillPower() for why this lives outside DA:update() (which only runs every 5 ticks).
+function MF:fillDataAssemblersPower()
+	if self.dataAssemblers == nil then return end
+	for entID, da in pairs(self.dataAssemblers) do
+		if da.ent ~= nil and da.ent.valid == true then
+			da:fillPower()
+		else
+			self.dataAssemblers[entID] = nil
+		end
+	end
 end
 
 -- Return the Lasers radius --
@@ -403,6 +470,11 @@ function MF:scanEnt()
 	-- Look for Logistic Laser targets
 	if self.itemLaserActivated and Util.technologyUnlocked("TechItemDrain", selfForce) then
 		self.ILEntities = selfSurface.find_entities_filtered{position=selfPosition, force=selfForce, radius=selfRadius, type={"container", "logistic-container"}}
+		-- Loose items on the ground (e.g. loot dropped by Gun Deck combat) aren't owned by
+		-- our force, so they'd never match a force-filtered search - queried separately.
+		for _, item in pairs(selfSurface.find_entities_filtered{position=selfPosition, radius=selfRadius, type="item-entity"}) do
+			table.insert(self.ILEntities, item)
+		end
 	else
 		self.ILEntities = nil
 	end
@@ -545,9 +617,9 @@ function MF:updateFluidLaser(entity)
 	local localFluid = nil
 	
 	-- Get the Fluid inside the local Tank --
-	for i=1,#localTank.fluidbox do
-		if localTank.fluidbox[i] then
-			localFluid = localTank.fluidbox[i]
+	for i=1,FB.count(localTank) do
+		if FB.get(localTank, i) then
+			localFluid = FB.get(localTank, i)
 		end
 	end
 	
@@ -559,7 +631,7 @@ function MF:updateFluidLaser(entity)
 		-- Send the Fluid --
 		local amountAdded = distantTank:addFluid(localFluid)
 		-- Remove the local Fluid --
-		localTank.remove_fluid({name=localFluid.name, amount=amountAdded, minimum_temperature = -300, maximum_temperature = 1e7})
+		localTank.extract_fluid({name=localFluid.name, amount=amountAdded, minimum_temperature = -300, maximum_temperature = 1e7})
 		if amountAdded > 0 then
 			-- Create the Laser --
 			self.ent.surface.create_entity{name="PurpleBeam", duration=60, position=self.ent.position, target=localTank.position, source=self.ent.position}
@@ -589,6 +661,10 @@ end
 
 -------------------------------------------- Logistic Laser --------------------------------------------
 function MF:updateLogisticLaser(entity)
+	-- Items lying on the ground (loot) have no chest inventory - handle them separately --
+	if entity.type == "item-entity" then
+		return self:updateGroundItemLaser(entity)
+	end
 	-- Create the Laser --
 	if EI.energy(self.internalEnergyObj) > _mfBaseItemEnergyConsumption * self:getLaserItemDrain() then
 		-- Get Chest Inventory --
@@ -602,10 +678,11 @@ function MF:updateLogisticLaser(entity)
 				local stack = inv[i]
 				-- Move only items with no uniq data(excluding items with tags, inventory, blueprints, etc)
 				if stack.valid_for_read == true and stack.item_number == nil then
-					local moved = self.dataNetwork:addItems(stack.name, math.min(stack.count, canMove))
+					local quality, spoil = IS.stackInfos(stack)
+					local moved = self.dataNetwork:addItems(stack.name, math.min(stack.count, canMove), quality, spoil)
 					if moved > 0 then
 						-- Remove Items from the Chest --
-						inv.remove{name=stack.name, count=moved}
+						inv.remove{name=stack.name, count=moved, quality=quality}
 						-- Recalcule the capItems --
 						canMove = canMove - moved
 						-- Test if capItems is empty --
@@ -626,6 +703,44 @@ function MF:updateLogisticLaser(entity)
 			end
 		end
 	end
+end
+
+-------------------------------------------- Logistic Laser: Ground Items --------------------------------------------
+function MF:updateGroundItemLaser(entity)
+	if not entity.valid then return false end
+	local stack = entity.stack
+	if stack == nil or stack.valid_for_read == false then return false end
+	-- Skip items carrying real payload data that the flat DataNetwork counter would
+	-- silently erase (blueprints, tagged/labeled items, entities with a grid or saved
+	-- entity data). item_number alone is too broad a check here - in 2.0 it's also set
+	-- for merely spoilable/quality-tracked stacks (e.g. these modded science packs),
+	-- which are fine to bulk-collect since there's no per-item state worth preserving.
+	if stack.is_blueprint or stack.is_blueprint_book or stack.is_deconstruction_item or stack.is_upgrade_item
+		or stack.is_item_with_tags or stack.is_item_with_inventory or stack.is_item_with_entity_data then
+		return false
+	end
+	-- Create the Laser --
+	if EI.energy(self.internalEnergyObj) > _mfBaseItemEnergyConsumption * self:getLaserItemDrain() then
+		local capItems = math.min(self:getLaserItemDrain(), EI.energy(self.internalEnergyObj) * _mfBaseItemEnergyConsumption)
+		local quality, spoil = IS.stackInfos(stack)
+		local moved = self.dataNetwork:addItems(stack.name, math.min(stack.count, capItems), quality, spoil)
+		if moved > 0 then
+			-- entity.position becomes unreadable once destroyed - grab it first --
+			local groundPos = entity.position
+			-- Remove the moved Items from the ground stack, or destroy it if fully consumed --
+			if moved >= stack.count then
+				entity.destroy()
+			else
+				stack.count = stack.count - moved
+			end
+			-- Create the laser and remove energy --
+			self.ent.surface.create_entity{name="GreenBeam", duration=60, position=self.ent.position, target=groundPos, source=self.ent.position}
+			EI.removeEnergy(self.internalEnergyObj, moved * _mfBaseItemEnergyConsumption)
+			-- One less Beam to the Beam capacity --
+			return true
+		end
+	end
+	return false
 end
 
 -- Update the Fuel --
@@ -692,20 +807,83 @@ function MF:updateShield(event)
 	end
 end
 
--- Send all Pollution outside --
+-- Send the Pollution of all levels outside --
 function MF:updatePollution()
 	-- Test if the Mobile Factory is valid --
 	if self.fS == nil or self.ent == nil then return end
 	if self.ent.valid == false then return end
 	if self.ent.surface == nil then return end
-	-- Get the total amount of Pollution --
-	local totalPollution = self.fS.get_total_pollution()
-	if totalPollution ~= nil then
-		-- Create Pollution outside the Factory --
-		self.ent.surface.pollute(self.ent.position, totalPollution)
-		-- Clear the Factory Pollution --
-		self.fS.clear_pollution()
+	-- Collect the Pollution of every level (factory floor, Control Room, Gun Deck, Energy Deck) --
+	local totalPollution = 0
+	for _, key in pairs(mfLevelKeys(self)) do
+		local surface = self[key]
+		if surface ~= nil and surface.valid == true then
+			totalPollution = totalPollution + (surface.get_total_pollution() or 0)
+			surface.clear_pollution()
+		end
 	end
+	-- Create the Pollution outside the Factory --
+	if totalPollution > 0 then
+		self:emitPollution(totalPollution)
+	end
+end
+
+-- Emit pollution outside through the pollution emitter: attack groups only target pollution that comes --
+-- from an entity, so the biters attack the Mobile Factory instead of the next polluting building. --
+-- Whole crafts go into the emitter, the remainder is kept for the next time; whatever does not fit --
+-- (no emitter, backlog too big) is polluted directly --
+function MF:emitPollution(amount)
+	local emitter = self:pollutionEmitter()
+	local inv = emitter ~= nil and emitter.get_inventory(defines.inventory.crafter_input) or nil
+	if inv == nil then
+		self.ent.surface.pollute(self.ent.position, amount, "MFPollutionEmitter")
+		return
+	end
+	local total = amount + (self.pollutionRest or 0)
+	local crafts = math.floor(total / _mfPollutionPerCraft)
+	local room = math.max(0, _mfPollutionMaxBacklog - inv.get_item_count("MFPollutionUnit"))
+	local inserted = crafts > 0 and math.min(crafts, room) > 0 and inv.insert{name="MFPollutionUnit", count=math.min(crafts, room)} or 0
+	self.pollutionRest = total - crafts * _mfPollutionPerCraft
+	if crafts > inserted then
+		self.ent.surface.pollute(self.ent.position, (crafts - inserted) * _mfPollutionPerCraft, "MFPollutionEmitter")
+	end
+end
+
+-- Return the pollution emitter of this Mobile Factory, created on demand and kept at its position --
+function MF:pollutionEmitter()
+	if self.ent == nil or self.ent.valid == false then return nil end
+	local emitter = self.pollutionEmitterEnt
+	-- The Mobile Factory changed the surface: the backlog is polluted on the new surface --
+	if emitter ~= nil and emitter.valid == true and emitter.surface ~= self.ent.surface then
+		local inv = emitter.get_inventory(defines.inventory.crafter_input)
+		local backlog = inv ~= nil and inv.get_item_count("MFPollutionUnit") or 0
+		emitter.destroy()
+		emitter = nil
+		if backlog > 0 then self.ent.surface.pollute(self.ent.position, backlog * _mfPollutionPerCraft, "MFPollutionEmitter") end
+	end
+	if emitter == nil or emitter.valid == false then
+		emitter = self.ent.surface.create_entity{name="MFPollutionEmitter", position=self.ent.position, force=self.ent.force}
+		if emitter == nil then return nil end
+		emitter.destructible = false
+		emitter.operable = false
+		self.pollutionEmitterEnt = emitter
+	end
+	return emitter
+end
+
+-- Keep the pollution emitter at the position of the Mobile Factory (it emits while the Mobile Factory drives) --
+function MF:followPollutionEmitter()
+	local emitter = self.pollutionEmitterEnt
+	if emitter == nil or emitter.valid == false then return end
+	-- The Mobile Factory was picked up or destroyed --
+	if self.ent == nil or self.ent.valid == false then
+		emitter.destroy()
+		self.pollutionEmitterEnt = nil
+		return
+	end
+	if emitter.surface ~= self.ent.surface then return end
+	local p, e = self.ent.position, emitter.position
+	if math.abs(p.x - e.x) > 1 or math.abs(p.y - e.y) > 1 then emitter.teleport(p) end
 end
 
 -- Update teleportation box --
@@ -725,20 +903,7 @@ function MF:factoryTeleportBox()
 			teleportPlayerOutside(entity.player, self)
 		end
 	end
-	-- Factory to Control Center --
-	if Util.technologyUnlocked("ControlCenter", getForce(self.player)) ~= false and self.fS ~= nil then
-		local entities = self.fS.find_entities_filtered{area={{-3,-34},{3,-32}}, type="character"}
-		for k, entity in pairs(entities) do
-			teleportPlayerToControlCenter(entity.player, self)
-		end
-	end
-	-- Control Center to Factory --
-	if Util.technologyUnlocked("ControlCenter", getForce(self.player)) ~= false and self.ccS ~= nil and self.fS ~= nil then
-		local entities = self.ccS.find_entities_filtered{area={{-3,5},{3,8}}, type="character"}
-		for k, entity in pairs(entities) do
-			teleportPlayerToFactory(entity.player, self)
-		end
-	end
+	-- The levels are switched in the Terminal GUI (design document §21.12), no more portals --
 end
 
 -- Scan modules inside the Equipment Grid --
@@ -1255,46 +1420,62 @@ function MF:deploy()
 	if self.ent == nil or self.ent.valid == false then return end
 	-- Clear the deployedEnts Table --
 	self.deployedEnts = {}
+	self.innerEnts = self.innerEnts or {}
+	self.innerAccs = self.innerAccs or {}
 	-- Read all Slots --
 	for k, slot in pairs(self.slots) do
-		-- Create the Entities --
+		-- Create outer entity; reuse persistent inner entity if still valid and same type
 		local outEnt = self.ent.surface.create_entity{name=slot.entity, position=slotToPos(k, self.ent.position.x, self.ent.position.y), direction=slotToDirection(k, slot.entity), force=self.ent.force, player=self.playerIndex}
-		local inEnt = self.fS.create_entity{name=slot.entity, position=slotToPos(k, 0, 0), direction=slotToDirection(k, slot.entity), force=self.ent.force, player=self.playerIndex}
-		-- Check if the Entities was correctly deployed --
-		if outEnt ~= nil and outEnt.valid == true and inEnt ~= nil and inEnt.valid == true then
-			self.deployedEnts[k] = {inEntity=inEnt, outEntity=outEnt, way=slot.way}
-			-- If the Entities are Belts --
-			if string.match(slot.entity, "Belt") then
-				if slot.way == "input" then
-					outEnt.linked_belt_type = "input"
-					inEnt.linked_belt_type = "output"
-				elseif slot.way == "output" then
-					outEnt.linked_belt_type = "output"
-					inEnt.linked_belt_type = "input"
-				end
-				inEnt.connect_linked_belts(outEnt)
+		-- Dimensional Poles are wired straight to the hub terminal (design document §21.6): --
+		-- no inner pole, no buffer accumulators, the pole tier only sets the area it covers --
+		if string.match(slot.entity, "Pole") then
+			if outEnt ~= nil and outEnt.valid == true then
+				self.deployedEnts[k] = {outEntity=outEnt, way=slot.way}
 			end
-			-- If the Entities are Poles --
-			if string.match(slot.entity, "Pole") then
-				outEnt.connect_neighbour(inEnt)
-				outEnt.connect_neighbour({wire=defines.wire_type.green, target_entity=inEnt})
-				outEnt.connect_neighbour({wire=defines.wire_type.red, target_entity=inEnt})
+		else
+			local inEnt = self.innerEnts[k]
+			if inEnt == nil or not inEnt.valid or inEnt.name ~= slot.entity then
+				if inEnt ~= nil and inEnt.valid then inEnt.destroy() end
+				inEnt = self.fS.create_entity{name=slot.entity, position=slotToPos(k, 0, 0), direction=slotToDirection(k, slot.entity), force=self.ent.force, player=self.playerIndex}
+				self.innerEnts[k] = inEnt
+			end
+			-- Check if the Entities was correctly deployed --
+			if outEnt ~= nil and outEnt.valid == true and inEnt ~= nil and inEnt.valid == true then
+				self.deployedEnts[k] = {inEntity=inEnt, outEntity=outEnt, way=slot.way}
+				-- If the Entities are Belts --
+				if string.match(slot.entity, "Belt") then
+					if slot.way == "input" then
+						outEnt.linked_belt_type = "input"
+						inEnt.linked_belt_type = "output"
+					elseif slot.way == "output" then
+						outEnt.linked_belt_type = "output"
+						inEnt.linked_belt_type = "input"
+					end
+					inEnt.connect_linked_belts(outEnt)
+				end
 			end
 		end
 	end
+	TRM.connectAll(self)
 	self.deployed = true
 end
 
 -- Repack the Mobile Factory --
 function MF:repack()
-	-- Remove all Entities --
-	for _, dEnt in pairs(self.deployedEnts) do
-		if dEnt.inEntity ~= nil and dEnt.inEntity.valid == true then
-			dEnt.inEntity.destroy()
+	-- Remove outer entities; keep inner entities (persistent)
+	self.innerEnts = self.innerEnts or {}
+	self.innerAccs = self.innerAccs or {}
+	for k, dEnt in pairs(self.deployedEnts) do
+		if dEnt.inEntity ~= nil and dEnt.inEntity.valid then
+			self.innerEnts[k] = dEnt.inEntity
 		end
 		if dEnt.outEntity ~= nil and dEnt.outEntity.valid == true then
 			dEnt.outEntity.destroy()
 		end
+		if dEnt.outerAcc ~= nil and dEnt.outerAcc.valid == true then
+			dEnt.outerAcc.destroy()
+		end
+		-- innerAcc intentionally kept alive (persistent factory battery)
 	end
 	-- Clear the Table --
 	self.deployedEnts = {}
@@ -1303,11 +1484,12 @@ end
 
 -- Update the Deployment --
 function MF:updateDeployment()
-	-- Update all Pipes --
 	for _, dEnt in pairs(self.deployedEnts) do
+		-- Sync fluids for deployed pipes
 		if dEnt.inEntity ~= nil and dEnt.inEntity.valid == true and dEnt.outEntity ~= nil and dEnt.outEntity.valid and string.match(dEnt.inEntity.name, "Pipe") then
 			Util.syncPipes(dEnt.outEntity, dEnt.inEntity, dEnt.way)
 		end
+		-- Deployed poles need no sync: they are wired to the hub terminal (design document §21.6) --
 	end
 end
 
@@ -1320,11 +1502,7 @@ function MF:validate()
 		end
 	end
 	-- Internal Inventory items
-	for item, _ in pairs(self.II.inventory) do
-		if prototypes.item[item] == nil then
-			self.II.inventory[item] = nil
-		end
-	end
+	if self.II ~= nil then self.II:validate() end
 end
 
 -- Called if the Player interacted with the GUI --

@@ -69,7 +69,45 @@ for _, resource in pairs(data.raw.resource) do
 	end
 end
 
--- Copy Mobile Factory collision mask to Deployment Entity --
-local MobileFactory = data.raw.car.MobileFactory
-local MFDeploy = data.raw["simple-entity-with-owner"].MFDeploy
-MFDeploy.collision_mask = table.deepcopy(MobileFactory.collision_mask)
+-- F2: MFDeploy keeps empty collision_mask {layers={}} so it can be placed on top of the
+-- parked MobileFactory. The F1 trick (copying MF's mask + not-colliding-with-itself) no
+-- longer works in F2 because that flag only prevents same-prototype collisions.
+
+-- Merged from former MF_Base mod: add MF_Base resources to planet map generation settings --
+-- Dimensional Ore/Fluid spawn on every planet (incl. mod planets), so the pocket can be
+-- fuelled anywhere; outside Nauvis rarer and poorer (default slider values of the planet) --
+local mf_resources = {"DimensionalOre", "DimensionalFluid"}
+local mf_offPlanetControl = {frequency = 0.5, size = 0.75, richness = 0.5}
+
+for planetName, planet in pairs(data.raw["planet"] or {}) do
+  local map_gen = planet.map_gen_settings
+  -- hidden planets are helper surfaces of other mods (e.g. Factorissimo travel surface) --
+  if map_gen and planet.hidden ~= true then
+    -- Register in autoplace_controls so the sliders appear in the map editor
+    map_gen.autoplace_controls = map_gen.autoplace_controls or {}
+    for _, name in pairs(mf_resources) do
+      if not map_gen.autoplace_controls[name] then
+        map_gen.autoplace_controls[name] = planetName == "nauvis" and {} or table.deepcopy(mf_offPlanetControl)
+      end
+    end
+
+    -- Register in autoplace_settings.entity.settings so the resource spawns on the planet
+    map_gen.autoplace_settings = map_gen.autoplace_settings or {}
+    map_gen.autoplace_settings["entity"] = map_gen.autoplace_settings["entity"] or {settings = {}}
+    local entity_settings = map_gen.autoplace_settings["entity"].settings
+    if entity_settings == nil then
+      entity_settings = {}
+      map_gen.autoplace_settings["entity"].settings = entity_settings
+    end
+    for _, name in pairs(mf_resources) do
+      if not entity_settings[name] then
+        entity_settings[name] = {}
+      end
+    end
+  end
+end
+require("prototypes/network/quality-card.lua")
+-- One floor tile per planet, then one Pocket Fold research per planet that unlocks it --
+-- (both need every planet of every mod) --
+require("prototypes/tile/planet-tiles.lua")
+require("prototypes/technology/pocket-fold.lua")

@@ -16,6 +16,7 @@ require("prototypes/entity/mf-deploy.lua")
 require("prototypes/entity/dimensional-belt.lua")
 require("prototypes/entity/dimensional-pipe.lua")
 require("prototypes/entity/dimensional-pole.lua")
+require("prototypes/entity/pollution-emitter.lua")
 require("prototypes/matter-serialization/network-controller.lua")
 require("prototypes/matter-serialization/network-access-point.lua")
 require("prototypes/matter-serialization/data-storage.lua")
@@ -48,10 +49,27 @@ require("prototypes/technology/energy.lua")
 require("prototypes/technology/fluid-laser.lua")
 require("prototypes/technology/control-center.lua")
 require("prototypes/technology/matter-serialization.lua")
+require("prototypes/technology/gun-deck.lua")
+require("prototypes/technology/dimensional-anchor.lua")
+require("prototypes/network/network.lua")
+require("prototypes/entity/terminal.lua")
+require("prototypes/entity/dimensional-anchor.lua")
 require("prototypes/gun/tank-guns.lua")
 require("prototypes/animation/shield.lua")
 require("prototypes/animation/MFTP.lua")
 if mods["omnimatter"] then require("utils/omnimatter.lua") end
+
+require("prototypes/resources/dimensional-ore.lua")
+require("prototypes/resources/dimensional-fluid.lua")
+require("prototypes/item/dimensional-sample.lua")
+require("prototypes/item/dimensional-plate.lua")
+require("prototypes/item/dimensional-crystal.lua")
+require("prototypes/item/dimensional-electronic.lua")
+require("prototypes/item/machine-frame.lua")
+require("prototypes/item/energy-core.lua")
+require("prototypes/entity/dimensional-lab.lua")
+require("prototypes/entity/dimensional-furnace.lua")
+require("prototypes/entity/crystallizer.lua")
 
 
 ------------------ ADD ITEM-GROUP CATEGORY ----------------
@@ -59,7 +77,7 @@ data:extend{
 	{
 		type="item-group",
 		name="MobileFactory",
-		icon="__Mobile_Factory_Graphics__/graphics/icons/MFIcon.png",
+		icon="__Mobile_Factory__/graphics/icons/MFIcon.png",
 		icon_size=32,
 		order="x"
 	}
@@ -69,7 +87,7 @@ data:extend{
 	{
 		type="item-group",
 		name="Elements",
-		icon="__Mobile_Factory_Graphics__/graphics/icons/Elements.png",
+		icon="__Mobile_Factory__/graphics/icons/Elements.png",
 		icon_size=32,
 		order="z"
 	}
@@ -80,7 +98,7 @@ data:extend{
 -- 		{
 -- 			type="item-group",
 -- 			name="Erya",
--- 			icon="__Mobile_Factory_Graphics__/graphics/Erya/EryaPowder.png",
+-- 			icon="__Mobile_Factory__/graphics/Erya/EryaPowder.png",
 -- 			icon_size="256",
 -- 			order="y"
 -- 		}
@@ -224,6 +242,62 @@ data:extend{
 	}
 }
 
+---- Add the MF Base Group (merged from former MF_Base mod) --
+data:extend{
+	{
+		type="item-group",
+		name="MFBase",
+		icon="__Mobile_Factory__/graphics/items/DimensionalPlate.png",
+		icon_size=64,
+		order="w"
+	}
+}
+
+data:extend{
+	{
+		type="item-subgroup",
+		name="MFResources",
+		group="MFBase",
+		order="a"
+	}
+}
+
+data:extend{
+	{
+		type="item-subgroup",
+		name="MFIntermediate",
+		group="MFBase",
+		order="b"
+	}
+}
+
+data:extend{
+	{
+		type="item-subgroup",
+		name="MFElectronic",
+		group="MFBase",
+		order="c"
+	}
+}
+
+data:extend{
+	{
+		type="item-subgroup",
+		name="MFFrame",
+		group="MFBase",
+		order="d"
+	}
+}
+
+data:extend{
+	{
+		type="item-subgroup",
+		name="MFStructure",
+		group="MFBase",
+		order="e"
+	}
+}
+
 -------------------- ADD RECIPE CATEGORY ------------------
 
 data:extend{
@@ -239,6 +313,23 @@ data:extend{
 		type="recipe-category",
 		name="Nothing",
 		order="z"
+	}
+}
+
+-- Merged from former MF_Base mod --
+data:extend{
+	{
+		type="recipe-category",
+		name="DimensionalSmelting",
+		order="a"
+	}
+}
+
+data:extend{
+	{
+		type="recipe-category",
+		name="DimensionalCrystallizaton",
+		order="b"
 	}
 }
 
@@ -303,7 +394,7 @@ data:extend{
     {
         type = "sprite",
         name = "ArrowIconUp",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/ArrowIconUp.png",
+		filename = "__Mobile_Factory__/graphics/icons/ArrowIconUp.png",
         size = 32,
         flags = {"icon"}
     }
@@ -313,7 +404,7 @@ data:extend{
     {
         type = "sprite",
         name = "ArrowIconDown",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/ArrowIconDown.png",
+		filename = "__Mobile_Factory__/graphics/icons/ArrowIconDown.png",
         size = 32,
         flags = {"icon"}
     }
@@ -323,7 +414,7 @@ data:extend{
     {
         type = "sprite",
         name = "PlusIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/PlusIcon.png",
+		filename = "__Mobile_Factory__/graphics/icons/PlusIcon.png",
         size = 32,
         flags = {"icon"}
     }
@@ -333,7 +424,7 @@ data:extend{
     {
         type = "sprite",
         name = "OptionIcon",
-        filename = "__Mobile_Factory_Graphics__/graphics/icons/OptionIcon.png",
+        filename = "__Mobile_Factory__/graphics/icons/OptionIcon.png",
         size = 32,
         flags = {"icon"}
     }
@@ -343,7 +434,7 @@ data:extend{
     {
         type = "sprite",
         name = "CloseIcon",
-        filename = "__Mobile_Factory_Graphics__/graphics/icons/CloseIcon.png",
+        filename = "__Mobile_Factory__/graphics/icons/CloseIcon.png",
         size = 32,
         flags = {"icon"}
     }
@@ -353,7 +444,7 @@ data:extend{
     {
         type = "sprite",
         name = "SwitchIcon",
-        filename = "__Mobile_Factory_Graphics__/graphics/icons/SwtichArrows.png",
+        filename = "__Mobile_Factory__/graphics/icons/SwtichArrows.png",
         size = 32,
         flags = {"icon"}
     }
@@ -363,7 +454,7 @@ data:extend{
     {
         type = "sprite",
         name = "MFJDIcon",
-        filename = "__Mobile_Factory_Graphics__/graphics/entity/JumpDriveI.png",
+        filename = "__Mobile_Factory__/graphics/entity/JumpDriveI.png",
         size = 128,
         flags = {"icon"}
     }
@@ -373,7 +464,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "MFIconExc",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/MFIconExc.png",
+		filename = "__Mobile_Factory__/graphics/icons/MFIconExc.png",
 		size = 32,
 		flags = {"icon"}
 	}
@@ -383,7 +474,7 @@ data:extend{
     {
         type = "sprite",
         name = "MFDeploy",
-        filename = "__Mobile_Factory_Graphics__/graphics/icons/MFDeployI.png",
+        filename = "__Mobile_Factory__/graphics/icons/MFDeployI.png",
         size = 32,
         flags = {"icon"}
     }
@@ -393,7 +484,7 @@ data:extend{
     {
         type = "sprite",
         name = "MFDeployE",
-        filename = "__Mobile_Factory_Graphics__/graphics/icons/MobileFactoryE.png",
+        filename = "__Mobile_Factory__/graphics/icons/MobileFactoryE.png",
         width = 400,
 		height = 600,
         flags = {"icon"}
@@ -404,7 +495,7 @@ data:extend{
 --     {
 --         type = "sprite",
 --         name = "SyncAreaIcon",
---         filename = "__Mobile_Factory_Graphics__/graphics/icons/MFIconSyncArea.png",
+--         filename = "__Mobile_Factory__/graphics/icons/MFIconSyncArea.png",
 --         size = 32,
 --         flags = {"icon"}
 --     }
@@ -414,7 +505,7 @@ data:extend{
 -- 	{
 -- 		type = "sprite",
 -- 		name = "SyncAreaIconDisabled",
--- 		filename = "__Mobile_Factory_Graphics__/graphics/icons/MFIconSyncAreaDisabled.png",
+-- 		filename = "__Mobile_Factory__/graphics/icons/MFIconSyncAreaDisabled.png",
 -- 		size = 32,
 -- 		flags = {"icon"}
 -- 	}
@@ -424,7 +515,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "MFTPIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/MFTPIcon.png",
+		filename = "__Mobile_Factory__/graphics/icons/MFTPIcon.png",
 		size = 32,
 		flags = {"icon"}
 	}
@@ -434,7 +525,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "MFTPIconDisabled",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/MFTPIconDisabled.png",
+		filename = "__Mobile_Factory__/graphics/icons/MFTPIconDisabled.png",
 		size = 32,
 		flags = {"icon"}
 	}
@@ -444,7 +535,7 @@ data:extend{
     {
         type = "sprite",
         name = "MFIconI",
-        filename = "__Mobile_Factory_Graphics__/graphics/icons/MFIconI.png",
+        filename = "__Mobile_Factory__/graphics/icons/MFIconI.png",
         size = 32,
         flags = {"icon"}
     }
@@ -454,7 +545,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "PortIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/PortIcon.png",
+		filename = "__Mobile_Factory__/graphics/icons/PortIcon.png",
 		size = 32,
 		flags = {"icon"}
 	}
@@ -464,7 +555,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "LockMFCIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/LockMFC.png",
+		filename = "__Mobile_Factory__/graphics/icons/LockMFC.png",
 		size = 32,
 		flags = {"icon"}
 	}
@@ -474,7 +565,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "LockMFOIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/LockMFO.png",
+		filename = "__Mobile_Factory__/graphics/icons/LockMFO.png",
 		size = 32,
 		flags = {"icon"}
 	}
@@ -484,7 +575,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "EnergyDrainIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/EnergyLaserE.png",
+		filename = "__Mobile_Factory__/graphics/icons/EnergyLaserE.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -494,7 +585,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "EnergyDrainIconDisabled",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/EnergyLaserD.png",
+		filename = "__Mobile_Factory__/graphics/icons/EnergyLaserD.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -504,7 +595,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "FluidDrainIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/FluidLaserE.png",
+		filename = "__Mobile_Factory__/graphics/icons/FluidLaserE.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -514,7 +605,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "FluidDrainIconDisabled",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/FluidLaserD.png",
+		filename = "__Mobile_Factory__/graphics/icons/FluidLaserD.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -524,7 +615,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "ItemDrainIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/LogisticLaserE.png",
+		filename = "__Mobile_Factory__/graphics/icons/LogisticLaserE.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -534,7 +625,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "ItemDrainIconDisabled",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/LogisticLaserD.png",
+		filename = "__Mobile_Factory__/graphics/icons/LogisticLaserD.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -544,7 +635,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "QuatronIcon",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/QuatronLaserE.png",
+		filename = "__Mobile_Factory__/graphics/icons/QuatronLaserE.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -554,7 +645,7 @@ data:extend{
 	{
 		type = "sprite",
 		name = "QuatronIconDisabled",
-		filename = "__Mobile_Factory_Graphics__/graphics/icons/QuatronLaserD.png",
+		filename = "__Mobile_Factory__/graphics/icons/QuatronLaserD.png",
 		size = 256,
 		flags = {"icon"}
 	}
@@ -566,7 +657,7 @@ data:extend{
 	type = "sound",
 	name = "MFEnter",
 	category = "game-effect",
-	filename = "__Mobile_Factory_Graphics__/sounds/EnterMF.ogg",
+	filename = "__Mobile_Factory__/sounds/EnterMF.ogg",
 	preload = true
 	}
 }
@@ -575,7 +666,7 @@ data:extend{
 	type = "sound",
 	name = "MFLeave",
 	category = "game-effect",
-	filename = "__Mobile_Factory_Graphics__/sounds/LeaveMF.ogg",
+	filename = "__Mobile_Factory__/sounds/LeaveMF.ogg",
 	preload = true
 	}
 }
@@ -584,7 +675,7 @@ data:extend{
 	type = "sound",
 	name = "MFSimpleTP",
 	category = "game-effect",
-	filename = "__Mobile_Factory_Graphics__/sounds/SimpleTP.ogg",
+	filename = "__Mobile_Factory__/sounds/SimpleTP.ogg",
 	preload = true
 	}
 }

@@ -167,6 +167,8 @@ function JD:canTP(location)
 	if distance > self.charge then return false end
 	-- Check the World --
 	if self.MF.ent.surface ~= location.surface and EI.energy(self.MF.internalQuatronObj) < 1000 then return false end
+	-- Dimensional Anchor without supply: no jumping (design document §22.7) --
+	if ANC.blocksJump(self.MF) then return false end
 	-- All is OK --
 	return true
 end

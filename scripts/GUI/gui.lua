@@ -445,6 +445,34 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- Level switch of a Terminal: close the tooltip, the player is on another level now --
+	if string.match(event.element.name, "T.R.M.") then
+		local result = TRM.interaction(event, player)
+		local tooltip = MFPlayer.GUI[_mfGUIName.TooltipGUI]
+		if result == "rebuild" and tooltip ~= nil then
+			-- view switch: build the window again for the same terminal --
+			local obj = tooltip.vars.currentObject
+			tooltip.gui.destroy()
+			MFPlayer.GUI[_mfGUIName.TooltipGUI] = nil
+			if valid(obj) then
+				local GUITable = GUI.createTooltipGUI(player, obj)
+				player.opened = GUITable.gui
+				MFPlayer.GUI[_mfGUIName.TooltipGUI] = GUITable
+			end
+		elseif result == true and tooltip ~= nil then
+			tooltip.gui.destroy()
+			MFPlayer.GUI[_mfGUIName.TooltipGUI] = nil
+		end
+		return
+	end
+
+	-- Dimensional Anchor: rest/unfold levels, priority, crystals --
+	if string.match(event.element.name, "^A%.N%.C%.") then
+		ANC.interaction(event, player)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- If this is a Network Explorer --
 	if string.match(event.element.name, "N.A.P.") then
 		NAP.interaction(event)
@@ -459,10 +487,21 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- If this is a Deep Tank --
+	if string.match(event.element.name, "D.T.") then
+		DTK.interaction(event)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- If this is a Data Assembler --
 	if string.match(event.element.name, "D.A.") then
-		DA.interaction(event, MFPlayer)
-		GUI.updateAllGUIs(true)
+		-- choose-elem-button clicks open the recipe picker natively; don't rebuild GUI or
+		-- the button gets destroyed before Factorio can open the picker window.
+		if event.element.type ~= "choose-elem-button" then
+			DA.interaction(event, MFPlayer)
+			GUI.updateAllGUIs(true)
+		end
 		return
 	end
 
@@ -574,7 +613,12 @@ function GUI.onGuiElemChanged(event)
 		return
 	end
 
-
+	-- If this is a Data Assembler (elem_changed: recipe filter) --
+	if string.match(event.element.name, "D%.A%.") then
+		DA.interaction(event, MFPlayer)
+		GUI.updateAllGUIs(true)
+		return
+	end
 
 end
 

@@ -129,7 +129,7 @@ function QR:burnFluid()
 	if EI.missingEnergy(self) <= 0 then return end
 
 	-- Get the Fluid inside --
-	local fluid = self.ent.fluidbox[1]
+	local fluid = FB.get(self.ent, 1)
 	if fluid == nil then return end
 
 	-- Get the Quatron Level --
@@ -143,8 +143,7 @@ function QR:burnFluid()
 	if fluidToRemove < 1 then return end
 
 	-- Remove the Fluid --
-	local removed = self.ent.remove_fluid{name=fluidName, amount=fluidToRemove}
-	self.ent.force.fluid_production_statistics.on_flow(fluidName, fluidToRemove * -1)
+	local removed = self.ent.extract_fluid{name=fluidName, amount=fluidToRemove}
 
 	-- Add the Quatron Energy to the Reactor --
 	EI.addEnergy(self, removed, level)

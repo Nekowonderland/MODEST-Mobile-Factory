@@ -1,5 +1,12 @@
 ----------------------------------- FLUID INTERACTOR -----------------------------------
 
+-- Sprite size: the art was 4.6 tiles high (a vanilla storage tank is ~3.4). The *-short.png files --
+-- have three slices of the body cut out (Debug/graphics/cut_fluid_interactor.py, 600x538), drawn --
+-- at 90 %: 3.6 tiles high, 2.8 wide, the bottom on the 3x3 footprint. All FI sprites use the same values. --
+local fiScale = 0.9 / 3
+local fiShift = {0, 0}
+local fiHeight = 538
+
 -- Entity --
 local fiE = table.deepcopy(data.raw["storage-tank"]["storage-tank"])
 fiE.name = "FluidInteractor"
@@ -28,20 +35,20 @@ fiE.pictures.picture =
     layers =
     {
         {
-        filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/FluidInteractorE.png",
+        filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorE-short.png",
         frames = 1,
         width = 600,
-        height = 600,
-        shift = {0,-0.5},
-        scale = 1/3
+        height = fiHeight,
+        shift = fiShift,
+        scale = fiScale
         },
         {
-            filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/FluidInteractorS.png",
+            filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorS-short.png",
             frames = 1,
             width = 600,
-            height = 600,
-            shift = {0,-0.5},
-            scale = 1/3,
+            height = fiHeight,
+            shift = fiShift,
+            scale = fiScale,
             draw_as_shadow = true
         }
     }
@@ -53,7 +60,7 @@ data:extend{fiE}
 local fiI = {}
 fiI.type = "item"
 fiI.name = "FluidInteractor"
-fiI.icon = "__Mobile_Factory_Graphics__/graphics/matter-serialization/FluidInteractorI.png"
+fiI.icon = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorI.png"
 fiI.icon_size = 128
 fiI.place_result = "FluidInteractor"
 fiI.subgroup = "DataSerialization"
@@ -79,29 +86,32 @@ data:extend{fiR}
 local fiS1 = {}
 fiS1.type = "sprite"
 fiS1.name = "FluidInteractorSprite1"
-fiS1.filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/FluidInteractorSprite1.png"
-fiS1.size = 600
-fiS1.scale = 1/3
-fiS1.shift = {0,-0.5}
+fiS1.filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorSprite1-short.png"
+fiS1.width = 600
+fiS1.height = fiHeight
+fiS1.scale = fiScale
+fiS1.shift = fiShift
 data:extend{fiS1}
 
 local fiS2 = {}
 fiS2.type = "sprite"
 fiS2.name = "FluidInteractorSprite2"
-fiS2.filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/FluidInteractorSprite2.png"
-fiS2.size = 600
-fiS2.scale = 1/3
-fiS2.shift = {0,-0.5}
+fiS2.filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorSprite2-short.png"
+fiS2.width = 600
+fiS2.height = fiHeight
+fiS2.scale = fiScale
+fiS2.shift = fiShift
 data:extend{fiS2}
 
 for i = 0, 9 do
 	local fiS3 = {}
 	fiS3.type = "sprite"
 	fiS3.name = "FluidInteractorSprite3" .. i+1
-	fiS3.filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/FluidInteractorSprites3.png"
-	fiS3.size = 600
+	fiS3.filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorSprites3-short.png"
+	fiS3.width = 600
+	fiS3.height = fiHeight
     fiS3.x = 600 * i
-    fiS3.scale = 1/3
-    fiS3.shift = {0,-0.5}
+    fiS3.scale = fiScale
+    fiS3.shift = fiShift
 	data:extend{fiS3}
 end

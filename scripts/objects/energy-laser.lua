@@ -124,17 +124,25 @@ function EL:findEntity()
 
 	local selfPosition = self.ent.position
 	local nearestEnt = nil
+	local nearestDist = nil
 
-	-- Get the closest Entity --
+	-- Can the Entity receive Energy from this Laser --
+	local function isTarget(ent)
+		return (storage.entsTable[ent.unit_number] ~= nil or storage.objectsTable[ent.unit_number] ~= nil) and ((_mfEnergyStructures[ent.name] ~= nil and _mfEnergyStructures[ent.name].canAccept == true) or string.match(ent.name, "MobileFactory") or string.match(ent.name, "EnergyLaser"))
+	end
+
+	-- Get the closest Entity (on a tie a Target wins, e.g. the hidden Accumulator under the Energy Dispenser pole) --
 	for _, ent in pairs(ents) do
-		if ent ~= nil and ent.valid == true then
-			if (nearestEnt == nil or Util.distance(selfPosition, ent.position) < Util.distance(selfPosition, nearestEnt.position)) and string.match(ent.name, "Beam") == nil then
+		if ent ~= nil and ent.valid == true and string.match(ent.name, "Beam") == nil then
+			local dist = Util.distance(selfPosition, ent.position)
+			if nearestEnt == nil or dist < nearestDist or (dist == nearestDist and isTarget(ent) and not isTarget(nearestEnt)) then
 				nearestEnt = ent
+				nearestDist = dist
 			end
 		end
 	end
 
-	if nearestEnt ~= nil and (storage.entsTable[nearestEnt.unit_number] ~= nil or storage.objectsTable[nearestEnt.unit_number] ~= nil) and ((_mfEnergyStructures[nearestEnt.name] ~= nil and _mfEnergyStructures[nearestEnt.name].canAccept == true) or string.match(nearestEnt.name, "MobileFactory") or string.match(nearestEnt.name, "EnergyLaser")  ) then
+	if nearestEnt ~= nil and isTarget(nearestEnt) then
 		-- Get the Object --
 		local obj = storage.entsTable[nearestEnt.unit_number] or storage.objectsTable[nearestEnt.unit_number]
 		-- Same target --

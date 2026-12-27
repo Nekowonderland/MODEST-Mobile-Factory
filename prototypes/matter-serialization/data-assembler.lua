@@ -4,7 +4,7 @@
 local daE = {}
 daE.type = "container"
 daE.name = "DataAssembler"
-daE.icon = "__Mobile_Factory_Graphics__/graphics/matter-serialization/DataAssemblerI.png"
+daE.icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png"
 daE.icon_size = 64
 daE.flags = {"placeable-neutral", "player-creation"}
 daE.minable = {mining_time = 0.2, result = "DataAssembler"}
@@ -22,7 +22,7 @@ daE.picture =
       layers =
       {
         {
-            filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/DataAssemblerE.png",
+            filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerE.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -30,7 +30,7 @@ daE.picture =
             scale = 1/6
         },
         {
-            filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/DataAssemblerS.png",
+            filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerS.png",
             priority = "high",
             width = 600,
             height = 600,
@@ -53,7 +53,7 @@ data:extend{daE}
 local daI = {}
 daI.type = "item"
 daI.name = "DataAssembler"
-daI.icon = "__Mobile_Factory_Graphics__/graphics/matter-serialization/DataAssemblerI.png"
+daI.icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png"
 daI.icon_size = 128
 daI.place_result = "DataAssembler"
 daI.subgroup = "DataSerialization"
@@ -80,7 +80,7 @@ data:extend{daR}
 local daT = {}
 daT.name = "DataAssembler"
 daT.type = "technology"
-daT.icon = "__Mobile_Factory_Graphics__/graphics/matter-serialization/DataAssemblerI.png"
+daT.icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png"
 daT.icon_size = 128
 daT.unit = {
 	count=16,
@@ -98,7 +98,7 @@ data:extend{daT}
 local daS1 = {}
 daS1.type = "sprite"
 daS1.name = "DataAssemblerSprite1"
-daS1.filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/DataAssemblerSprite1.png"
+daS1.filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerSprite1.png"
 daS1.size = 600
 daS1.shift = {0,-0.1}
 daS1.scale = 1/6
@@ -107,8 +107,73 @@ data:extend{daS1}
 local daS2 = {}
 daS2.type = "sprite"
 daS2.name = "DataAssemblerSprite2"
-daS2.filename = "__Mobile_Factory_Graphics__/graphics/matter-serialization/DataAssemblerSprite2.png"
+daS2.filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerSprite2.png"
 daS2.size = 600
 daS2.shift = {0,-0.1}
 daS2.scale = 1/6
 data:extend{daS2}
+
+-- Hidden accumulator: acts as the power source on each DA sub-surface.
+-- The DA script tops up its energy each tick from NAP.electricCharge.
+-- Assemblers on the sub-surface draw from it via the DA-hidden-pole network.
+local function makeDaHiddenAcc()
+    return {
+        type = "accumulator",
+        name = "DA-hidden-power-source",
+        icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png",
+        icon_size = 64,
+        flags = {"not-blueprintable", "not-deconstructable"},
+        max_health = 1,
+        collision_box = {{0, 0}, {0, 0}},
+        selection_box = {{0, 0}, {0, 0}},
+        collision_mask = {layers = {}},
+        selectable_in_game = false,
+        circuit_wire_max_distance = 0,
+        energy_source = {
+            type = "electric",
+            buffer_capacity = "50MJ",
+            usage_priority = "tertiary",
+            input_flow_limit = "100GW",
+            output_flow_limit = "100GW",
+            render_no_power_icon = false,
+            render_no_network_icon = false
+        },
+        charge_cooldown = 0,
+        discharge_cooldown = 0,
+        working_sound = nil,
+        charge_animation = nil,
+        discharge_animation = nil,
+        charge_light = nil,
+        discharge_light = nil,
+        vehicle_impact_sound = nil,
+        chargable_graphics = {picture = {layers = {{
+            filename = "__Mobile_Factory__/graphics/Alpha.png",
+            priority = "high",
+            width = 132,
+            height = 132,
+        }}}}
+    }
+end
+data:extend{makeDaHiddenAcc()}
+
+-- Hidden electric pole: supply_area = 1000 tiles covers the entire DA sub-surface.
+-- maximum_wire_distance = 0 so it never tries to connect to other poles.
+local daHiddenPole = table.deepcopy(data.raw["electric-pole"]["small-electric-pole"])
+daHiddenPole.name = "DA-hidden-pole"
+daHiddenPole.flags = {"not-blueprintable", "not-deconstructable"}
+daHiddenPole.max_health = 1
+daHiddenPole.supply_area_distance = 64
+daHiddenPole.maximum_wire_distance = 0
+daHiddenPole.collision_box = {{0, 0}, {0, 0}}
+daHiddenPole.selection_box = {{0, 0}, {0, 0}}
+daHiddenPole.collision_mask = {layers = {}}
+daHiddenPole.selectable_in_game = false
+daHiddenPole.minable = nil
+daHiddenPole.pictures = {
+    filename = "__Mobile_Factory__/graphics/Alpha.png",
+    priority = "high",
+    width = 50,
+    height = 50,
+    direction_count = 4,
+}
+data:extend{daHiddenPole}

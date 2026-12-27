@@ -4,9 +4,9 @@
 local hcI = {}
 hcI.type = "item"
 hcI.name = "Hydrocoal"
-hcI.icon = "__Mobile_Factory_Graphics__/graphics/icons/Hydrocoal.png"
+hcI.icon = "__Mobile_Factory__/graphics/icons/Hydrocoal.png"
 hcI.icon_size = 64
-hcI.fuel_category = "chemical"
+hcI.fuel_categories = {"chemical"}
 hcI.fuel_value = "15MJ"
 hcI.subgroup = "Resources"
 hcI.order = "i"
@@ -19,7 +19,7 @@ hcR.type = "recipe"
 hcR.name = "Hydrocoal"
 hcR.energy_required = 5
 hcR.enabled = false
-hcR.category = "Elements"
+hcR.categories = {"Elements"}
 hcR.ingredients =
     {
 		{type="fluid", name="mfHydrogen", amount=150},
@@ -32,7 +32,7 @@ data:extend{hcR}
 local hcT = {}
 hcT.name = "Hydrocoal"
 hcT.type = "technology"
-hcT.icon = "__Mobile_Factory_Graphics__/graphics/icons/Hydrocoal.png"
+hcT.icon = "__Mobile_Factory__/graphics/icons/Hydrocoal.png"
 hcT.icon_size = 64
 hcT.unit = {
 	count=800,

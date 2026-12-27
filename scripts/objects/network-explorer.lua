@@ -71,16 +71,11 @@ function NE:update()
 		return
 	end
 
-    -- Try to find a Network Access Point if needed --
-	if valid(self.networkAccessPoint) == false or self.dataNetwork ~= self.networkAccessPoint.dataNetwork then
-		self.networkAccessPoint = self.dataNetwork:getCloserNAP(self)
-		if self.networkAccessPoint ~= nil then
-			self.networkAccessPoint.objTable[self.ent.unit_number] = self
-		end
-	end
+    -- Try to find a Network Access Point if needed (the Network Explorer browses the pool) --
+	CN.updateAccessPoint(self, true)
 
 	-- Set Active or Not --
-	if self.networkAccessPoint ~= nil and EI.energy(self.networkAccessPoint) > 0 then
+	if CN.isPowered(self.networkAccessPoint) then
 		self:setActive(true)
 	else
 		self:setActive(false)
@@ -222,24 +217,29 @@ end
 function NE:getLocals(GUITable, MFPlayer)
 	-- Create the Localised name List --
 	GUITable.vars.tmpLocal = {}
+	-- F2: request_translation API changed - wrap in pcall to prevent crash
+	local function tryTranslate(locName)
+		if locName == nil then return end
+		pcall(function() MFPlayer.ent.request_translation(locName) end)
+	end
 	-- Get Items Local --
-	for name, _ in pairs(self.dataNetwork.invObj.inventory) do
-		MFPlayer.ent.request_translation(Util.getLocItemName(name))
+	for _, entry in pairs(self.dataNetwork.invObj:contents()) do
+		tryTranslate(Util.getLocItemName(entry.name))
 	end
 	-- Get Fluid Local --
 	for name, _ in pairs(MFPlayer.ent.get_main_inventory().get_contents()) do
-		MFPlayer.ent.request_translation(Util.getLocItemName(name))
+		tryTranslate(Util.getLocItemName(name))
 	end
 	-- Get Deep Storages Items Local --
 	for _, deepStorage in pairs(self.dataNetwork.DSRTable) do
 		if deepStorage.inventoryItem ~= nil or deepStorage.filter ~= nil then
-			MFPlayer.ent.request_translation(Util.getLocItemName(deepStorage.inventoryItem or deepStorage.filter))
+			tryTranslate(Util.getLocItemName(deepStorage.inventoryItem or deepStorage.filter))
 		end
 	end
 	-- Get Deep Tank Fluids Local --
 	for _, deepTank in pairs(self.dataNetwork.DTKTable) do
 		if deepTank.inventoryFluid ~= nil or deepTank.filter ~= nil then
-			MFPlayer.ent.request_translation(Util.getLocFluidName(deepTank.inventoryFluid or deepTank.filter))
+			tryTranslate(Util.getLocFluidName(deepTank.inventoryFluid or deepTank.filter))
 		end
 	end
 end
@@ -255,19 +255,23 @@ function NE:createDNInventory(GUITable, inventoryScrollPane, searchText)
 
 	-- Look for all Deep Tanks --
 	for _, DT in pairs(MF.dataNetwork.DTKTable) do
-		
-		-- Check the Deep Tank --
-		if DT.ent == nil or DT.ent.valid == false or DT.inventoryFluid == nil or DT.inventoryCount == nil or DT.inventoryCount == 0 then goto continue end
+
+		-- Check the Deep Tank. Fall back to the filter when the fluid was fully
+		-- drained (inventoryFluid is cleared at 0 by DTK:getFluid) so a Deep Tank
+		-- with a filter stays visible at 0 instead of popping in/out of the list.
+		local fluidName = (DT.ent ~= nil and DT.ent.valid) and (DT.inventoryFluid or DT.filter) or nil
+		if fluidName == nil then goto continue end
+		local count = DT.inventoryCount or 0
 
 		-- Check the Search Text --
-		if GUITable.vars.tmpLocal ~= nil and Util.getLocFluidName(DT.inventoryFluid)[1] ~= nil then
-			local locName = GUITable.vars.tmpLocal[Util.getLocFluidName(DT.inventoryFluid)[1]]
+		if GUITable.vars.tmpLocal ~= nil and Util.getLocFluidName(fluidName)[1] ~= nil then
+			local locName = GUITable.vars.tmpLocal[Util.getLocFluidName(fluidName)[1]]
 			if searchText ~= nil and searchText ~= "" and locName ~= nil and string.match(string.lower(locName), string.lower(searchText)) == nil then goto continue end
 		end
 
 		-- Create the Button --
-		local buttonText = {"", "[color=purple]", Util.getLocFluidName(DT.inventoryFluid), "[/color]\n[color=yellow]", Util.toRNumber(DT.inventoryCount), "[/color]"}
-		local button = GAPI.addButton(GUITable, "N.E.DTK," .. DT.ent.unit_number, tableList, "fluid/" .. DT.inventoryFluid, "fluid/" .. DT.inventoryFluid, buttonText, 37, false, true, DT.inventoryCount, "MF_Button_Purple")
+		local buttonText = {"", "[color=purple]", Util.getLocFluidName(fluidName), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
+		local button = GAPI.addButton(GUITable, "N.E.DTK," .. DT.ent.unit_number, tableList, "fluid/" .. fluidName, "fluid/" .. fluidName, buttonText, 37, false, true, count, "MF_Button_Purple")
 
 		::continue::
 
@@ -275,25 +279,34 @@ function NE:createDNInventory(GUITable, inventoryScrollPane, searchText)
 
 	-- Look for all Deep Storages --
 	for _, DSR in pairs(MF.dataNetwork.DSRTable) do
-		-- Check the Deep Storage --
-		if DSR.ent == nil or DSR.ent.valid == false or DSR.inventoryItem == nil or DSR.inventoryCount == nil or DSR.inventoryCount == 0 then goto continue end
+		-- Check the Deep Storage. Fall back to the filter when the item was fully
+		-- drained (inventoryItem is cleared at 0 by DSR:getItem) so a Deep Storage
+		-- with a filter stays visible at 0 instead of popping in/out of the list.
+		local itemName = (DSR.ent ~= nil and DSR.ent.valid) and (DSR.inventoryItem or DSR.filter) or nil
+		if itemName == nil then goto continue end
+		local count = DSR.inventoryCount or 0
 
 		-- Check the Search Text --
-		if GUITable.vars.tmpLocal ~= nil and Util.getLocItemName(DSR.inventoryItem)[1] ~= nil then
-			local locName = GUITable.vars.tmpLocal[Util.getLocItemName(DSR.inventoryItem)[1]]
+		if GUITable.vars.tmpLocal ~= nil and Util.getLocItemName(itemName)[1] ~= nil then
+			local locName = GUITable.vars.tmpLocal[Util.getLocItemName(itemName)[1]]
 			if searchText ~= nil and searchText ~= "" and locName ~= nil and string.match(string.lower(locName), string.lower(searchText)) == nil then goto continue end
 		end
 
-		-- Create the Button --
-		local buttonText = {"", "[color=green]", Util.getLocItemName(DSR.inventoryItem), "[/color]\n[color=yellow]", Util.toRNumber(DSR.inventoryCount), "[/color]"}
-		local button = GAPI.addButton(GUITable, "N.E.DSR" .. DSR.ent.unit_number, tableList, "item/" .. DSR.inventoryItem, "item/" .. DSR.inventoryItem, buttonText, 37, false, true, DSR.inventoryCount, "shortcut_bar_button_green", {ID=DSR.ent.unit_number})
+		-- Create one Button per stored quality (an empty filtered storage shows one button at 0) --
+		local entries = DSR:contentList()
+		if #entries == 0 then entries = {{quality=IS.defaultQuality, count=0}} end
+		for _, entry in pairs(entries) do
+			local buttonText = {"", IS.richText(itemName, entry.quality), " [color=green]", Util.getLocItemName(itemName), "[/color]\n[color=yellow]", Util.toRNumber(entry.count), "[/color]"}
+			GAPI.addButton(GUITable, "N.E.DSR" .. DSR.ent.unit_number .. "_" .. entry.quality, tableList, "item/" .. itemName, "item/" .. itemName, buttonText, 37, false, true, entry.count, "shortcut_bar_button_green", {ID=DSR.ent.unit_number, quality=entry.quality})
+		end
 
 		::continue::
 	end
 
 	-- Look for all Data Network Inventory Items --
-	for name, count in pairs(MF.II.inventory) do
-		
+	for _, entry in pairs(MF.II:contents()) do
+		local name, quality, count = entry.name, entry.quality, entry.count
+
 		-- Check the Item --
 		if count == nil or count == 0 then goto continue end
 
@@ -304,8 +317,8 @@ function NE:createDNInventory(GUITable, inventoryScrollPane, searchText)
 		end
 
 		-- Create the Button --
-		local buttonText = {"", "[color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
-		local button = GAPI.addButton(GUITable, "N.E.Inv" .. name, tableList, "item/" .. name, "item/" .. name, buttonText, 37, false, true, count, "shortcut_bar_button_blue", {ID=self.entID, name=name})
+		local buttonText = {"", IS.richText(name, quality), " [color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
+		local button = GAPI.addButton(GUITable, "N.E.Inv" .. name .. "|" .. quality, tableList, "item/" .. name, "item/" .. name, buttonText, 37, false, true, count, "shortcut_bar_button_blue", {ID=self.entID, name=name, quality=quality})
 		
 		::continue::
 
@@ -320,8 +333,9 @@ function NE:createPlayerInventory(GUITable, MFPlayer, inventoryScrollPane, searc
 	local tableList = GAPI.addTable(GUITable, "", inventoryScrollPane, 8)
 
 	-- Look for all Player Inventory Items --
-	for name, count in pairs(MFPlayer.ent.get_main_inventory().get_contents()) do
-		
+	for _, entry in pairs(IS.inventoryEntries(MFPlayer.ent.get_main_inventory())) do
+		local name, quality, count = entry.name, entry.quality, entry.count
+
 		-- Check the Item --
 		if count == nil or count == 0 then goto continue end
 
@@ -336,8 +350,8 @@ function NE:createPlayerInventory(GUITable, MFPlayer, inventoryScrollPane, searc
 		end
 
 		-- Create the Button --
-		local buttonText = {"", "[color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
-		GAPI.addButton(GUITable, "N.E.PInv" .. name, tableList, "item/" .. name, "item/" .. name, buttonText, 37, false, true, count, "shortcut_bar_button_blue", {ID=self.entID, name=name})
+		local buttonText = {"", IS.richText(name, quality), " [color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
+		GAPI.addButton(GUITable, "N.E.PInv" .. name .. "|" .. quality, tableList, "item/" .. name, "item/" .. name, buttonText, 37, false, true, count, "shortcut_bar_button_blue", {ID=self.entID, name=name, quality=quality})
 		
 		::continue::
 
@@ -360,86 +374,89 @@ function NE:setActive(set)
 end
 
 -- Transfer Items from Deep Storage --
-function NE.transferItemsFromDS(DS, inv, count)
+function NE.transferItemsFromDS(DS, inv, count, quality)
 	
 	-- Check all values --
 	if DS == nil or inv == nil then return end
 	local item = DS.inventoryItem
 	if item == nil then return end
+	quality = IS.quality(quality)
 	local half = (count or 1) < 1 and true or false
 	if count == nil or count <= 0 then count = prototypes.item[item].stack_size end
 
 	-- Try to transfer Items --
-	local amount = math.min(DS.inventoryCount, count)
+	local amount = math.min(DS:hasItem(item, quality), count)
 	if half == true and amount >= 2 then amount = math.floor(amount/2) end
+	amount = math.min(amount, inv.get_insertable_count({name=item, quality=quality}))
 
 	-- Send the Items to the Player Inventory --
 	if amount <= 0 then return end
-	local inserted = inv.insert({name=item, count=amount})
+	local removed, spoil = DS:getItem(item, amount, quality)
+	if removed <= 0 then return end
+	local inserted = inv.insert(IS.stackDef(item, removed, quality, spoil))
 
-	-- Remove the Items from the Deep Storage --
-	DS:getItem(item, inserted)
+	-- Give back what didn't fit --
+	if inserted < removed then
+		DS:addItem(item, removed - inserted, quality, spoil)
+	end
 
 end
 
 -- Transfer Items from Data Network Inventory --
-function NE.transferItemsFromDNInv(NE, inv, item, count)
+function NE.transferItemsFromDNInv(NE, inv, item, count, quality)
 
 	-- Check all values --
 	if NE == nil or inv == nil then return end
 	local DNInv = NE.dataNetwork.invObj
 	if item == nil then return end
+	quality = IS.quality(quality)
 	local half = (count or 1) < 1 and true or false
 	if count == nil or count <= 0 then count = prototypes.item[item].stack_size end
 
 	-- Try to transfer Items --
-	local amount = math.min(DNInv:hasItem(item), count)
+	local amount = math.min(DNInv:hasItem(item, quality), count)
 	if half == true and amount >= 2 then amount = math.floor(amount/2) end
-	if amount <= 0 then amount = 1 end
+	amount = math.min(amount, inv.get_insertable_count({name=item, quality=quality}))
 
 	-- Send the Items to the Player Inventory --
 	if amount <= 0 then return end
-	local inserted = inv.insert({name=item, count=amount})
+	local removed, spoil = DNInv:getItem(item, amount, quality)
+	if removed <= 0 then return end
+	local inserted = inv.insert(IS.stackDef(item, removed, quality, spoil))
 
-	-- Remove the Items from the Deep Storage --
-	DNInv:getItem(item, inserted)
+	-- Give back what didn't fit --
+	if inserted < removed then
+		DNInv:addItem(item, removed - inserted, quality, spoil)
+	end
 
 end
 
 -- Transfer Items from the Player Inventory --
-function NE.transferItemsFromPInv(PInv, NE, item, count)
+function NE.transferItemsFromPInv(PInv, NE, item, count, quality)
 
 	-- Check all values --
 	if PInv == nil or NE == nil then return end
-	local DNInv = NE.dataNetwork.invObj
 	if item == nil then return end
+	quality = IS.quality(quality)
 	local half = (count or 1) < 1 and true or false
 	if count == nil or count <= 0 then count = prototypes.item[item].stack_size end
 
 	-- Try to transfer Items --
-	local amount = math.min(PInv.get_item_count(item), count)
+	local amount = math.min(PInv.get_item_count({name=item, quality=quality}), count)
 	if half == true then amount = math.floor(amount/2) end
 	if amount <= 0 then amount = 1 end
 
-	local amountOriginal = amount
+	-- Check how much the Data Network can take --
+	if NE.dataNetwork:canAcceptItem(item, amount, quality) == false then return end
 
-	-- Try to send the Items to a Deep Storage --
-	for _, deepStorage in pairs(NE.dataNetwork.DSRTable) do
-		local availableSpace = deepStorage:availableSpace()
-		if availableSpace > 0 and deepStorage:canAccept(item, availableSpace) then
-			amount = amount - deepStorage:addItem(item, math.min(availableSpace, amount))
-		end
-	end
+	-- Take the Items from the Player Inventory and send them to the Data Network --
+	local removed, spoil = IS.takeFromInventory(PInv, item, quality, amount)
+	if removed <= 0 then return end
+	local added = NE.dataNetwork:addItems(item, removed, quality, spoil)
 
-	-- Try to send the Items to the Data Network inventory --
-	if amount > 0 then
-		amount = amount - DNInv:addItem(item, amount)
-	end
-
-	local inserted = amountOriginal - amount
-	-- Remove the Item from the Player Inventory --
-	if inserted > 0 then
-		PInv.remove({name=item, count=inserted})
+	-- Give back what didn't fit --
+	if added < removed then
+		PInv.insert(IS.stackDef(item, removed - added, quality, spoil))
 	end
 
 end
@@ -465,21 +482,21 @@ function NE.interaction(event, playerIndex)
 	if string.match(event.element.name, "N.E.DSR") then
 		local objId = event.element.tags.ID
 		local obj = storage.deepStorageTable[objId]
-		NE.transferItemsFromDS(obj, getMFPlayer(playerIndex).ent.get_main_inventory(), count)
+		NE.transferItemsFromDS(obj, getMFPlayer(playerIndex).ent.get_main_inventory(), count, event.element.tags.quality)
 		return
 	end
 	-- If it's a Data Network Inventory --
 	if string.match(event.element.name, "N.E.Inv") then
 		local objId = event.element.tags.ID
-		local obj = storage.networkExplorerTable[objId]
-		NE.transferItemsFromDNInv(obj, getMFPlayer(playerIndex).ent.get_main_inventory(), event.element.tags.name, count)
+		local obj = storage.networkExplorerTable[objId] or storage.terminalTable[objId] -- the terminal has the NE function too
+		NE.transferItemsFromDNInv(obj, getMFPlayer(playerIndex).ent.get_main_inventory(), event.element.tags.name, count, event.element.tags.quality)
 		return
 	end
 	-- If it's a player Inventory --
 	if string.match(event.element.name, "N.E.PInv") then
 		local objId = event.element.tags.ID
-		local obj = storage.networkExplorerTable[objId]
-		NE.transferItemsFromPInv(getMFPlayer(playerIndex).ent.get_main_inventory(), obj, event.element.tags.name, count)
+		local obj = storage.networkExplorerTable[objId] or storage.terminalTable[objId] -- the terminal has the NE function too
+		NE.transferItemsFromPInv(getMFPlayer(playerIndex).ent.get_main_inventory(), obj, event.element.tags.name, count, event.element.tags.quality)
 		return
 	end
 end

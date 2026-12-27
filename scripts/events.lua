@@ -56,6 +56,10 @@ end
 function Event.tick(event)
 	-- Update all entities --
 	updateEntities(event)
+	-- Recompute changed cable networks --
+	CN.tick()
+	-- Keep the network view following the players --
+	if event.tick%_eventTick60 == 0 then CN.updateOverlays() end
 	-- Update all Erya Structures --
 	-- Erya.updateEryaStructures(event)
 	-- Update all GUI --
@@ -95,6 +99,8 @@ end
 
 -- Called when a Player select an Entity -- Not used anymore ? --
 function Event.selectedEntityChanged(event)
+	-- Cable Network: show the channel/bandwidth status of cables and devices --
+	CN.onSelectedEntityChanged(event)
 	-- -- Get the Player --
 	-- local player = getPlayer(event.player_index)
 	-- -- Check the Player and the Entity --
@@ -138,7 +144,10 @@ function Event.forceCreated(event)
     local force = event.force
 
     if force.valid and settings.startup["MF-initial-research-complete"] and settings.startup["MF-initial-research-complete"].value == true then
-    force.technologies["DimensionalOre"].researched = true
+        force.technologies["DimensionalOre"].researched = true
+    end
+    if force.valid and settings.startup["MF-gun-deck-pre-researched"] and settings.startup["MF-gun-deck-pre-researched"].value == true then
+        force.technologies["GunDeck"].researched = true
     end
 end
 
@@ -267,6 +276,22 @@ function Event.entityRotated(event)
 
 		end
 	end
+end
+
+-- Fill newly generated chunks on MF surfaces with VoidTile --
+function Event.chunkGenerated(event)
+	local surface = event.surface
+	if surface == nil or not surface.valid then return end
+	local name = surface.name
+	local _mfDASurfaceName = "DASurface_"
+	if string.sub(name, 1, #_mfSurfaceName) ~= _mfSurfaceName
+	and string.sub(name, 1, #_mfControlSurfaceName) ~= _mfControlSurfaceName
+	and string.sub(name, 1, #_mfGunDeckSurfaceName) ~= _mfGunDeckSurfaceName
+	and string.sub(name, 1, #_mfEnergyDeckSurfaceName) ~= _mfEnergyDeckSurfaceName
+	and string.sub(name, 1, #_mfDASurfaceName) ~= _mfDASurfaceName then return end
+	local tx = event.position.x * 32
+	local ty = event.position.y * 32
+	createTilesSurface(surface, tx, ty, tx + 32, ty + 32, "VoidTile")
 end
 
 -- Called when a Shortcut is pressed --

@@ -4,7 +4,7 @@
 local ltI = {}
 ltI.type = "item"
 ltI.name = "LabTile"
-ltI.icon = "__Mobile_Factory_Graphics__/graphics/icons/labTileI.png"
+ltI.icon = "__Mobile_Factory__/graphics/icons/labTileI.png"
 ltI.icon_size = 128
 ltI.subgroup = "Tiles"
 ltI.order = "a"
@@ -34,7 +34,7 @@ data:extend{lbR}
 local lbT = {}
 lbT.name = "LabTile"
 lbT.type = "technology"
-lbT.icon = "__Mobile_Factory_Graphics__/graphics/icons/labTileI.png"
+lbT.icon = "__Mobile_Factory__/graphics/icons/labTileI.png"
 lbT.icon_size = 128
 lbT.unit = {
 	count=350,
@@ -53,6 +53,6 @@ data:extend{lbT}
 local btE = table.deepcopy(data.raw.tile["tutorial-grid"])
 btE.name = "BuildTile"
 btE.tint = {32,165,3}
-btE.icon = "__Mobile_Factory_Graphics__/graphics/icons/CAreaTileI.png"
+btE.icon = "__Mobile_Factory__/graphics/icons/CAreaTileI.png"
 btE.icon_size = 128
 data:extend{btE}

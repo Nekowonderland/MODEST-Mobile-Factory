@@ -6,9 +6,13 @@ Event = Event or {}
 
 require("utils/profiler.lua")
 require("utils/settings.lua")
-require("__MF_Base__/scripts/Util.lua")
-require("__MF_Base__/scripts/GUI-API.lua")
-require("__MF_Base__/scripts/Energy-Interface.lua")
+require("utils/network-config.lua")
+require("utils/fluid-box.lua")
+require("scripts/Util.lua")
+require("scripts/network/item-store.lua")
+require("scripts/network/cable-network.lua")
+require("scripts/GUI-API.lua")
+require("scripts/Energy-Interface.lua")
 require("utils/surface.lua")
 require("utils/cc-extension.lua")
 require("utils/remote.lua")
@@ -20,6 +24,7 @@ require("scripts/objects/resources-collector.lua")
 require("scripts/objects/data-network.lua")
 require("scripts/objects/network-controller.lua")
 require("scripts/objects/network-access-point.lua")
+require("scripts/objects/network-storage.lua")
 require("scripts/objects/data-storage.lua")
 require("scripts/objects/matter-interactor.lua")
 require("scripts/objects/fluid-interactor.lua")
@@ -33,6 +38,8 @@ require("scripts/objects/jump-charger.lua")
 require("scripts/objects/energy-cube.lua")
 require("scripts/objects/energy-laser.lua")
 require("scripts/objects/quatron-cube.lua")
+require("scripts/objects/tesseract-energy-cube.lua")
+require("scripts/objects/tesseract-quatron-cube.lua")
 require("scripts/objects/quatron-laser.lua")
 require("scripts/objects/quatron-reactor.lua")
 require("scripts/objects/deep-storage.lua")
@@ -40,6 +47,9 @@ require("scripts/objects/deep-tank.lua")
 require("scripts/objects/MFPlayer.lua")
 require("scripts/objects/resource-catcher.lua")
 require("scripts/objects/energy-dispenser.lua")
+require("scripts/objects/gun-deck.lua")
+require("scripts/objects/terminal.lua")
+require("scripts/objects/dimensional-anchor.lua")
 
 -- When the mod init --
 function onInit()
@@ -70,6 +80,9 @@ function onInit()
 		if settings.startup["MF-initial-research-complete"] and settings.startup["MF-initial-research-complete"].value == true then
 			force.technologies["DimensionalOre"].researched = true
 		end
+		if settings.startup["MF-gun-deck-pre-researched"] and settings.startup["MF-gun-deck-pre-researched"].value == true then
+			force.technologies["GunDeck"].researched = true
+		end
 	end
 
 	-- Create the Objects Table --
@@ -96,9 +109,41 @@ function onInit()
 	-- Ensure All Needed Tiles are Present --
 	checkNeededTiles()
 	createProductsList()
+	-- Dimensional Ore/Fluid on existing planet surfaces (new chunks only) --
+	addDimensionalResourcesToPlanets()
+
+	-- One-time patch: add hazard border tiles to existing GunDeck surfaces
+	if not storage.gunDeckBorderPatched then
+		for _, mf in pairs(storage.MFTable or {}) do
+			if mf.gdS ~= nil and mf.gdS.valid then
+				createTilesSurface(mf.gdS, -11, -11, 11, 11, "refined-hazard-concrete-right")
+				createTilesSurface(mf.gdS, -10, -10, 10, 10, "tutorial-grid")
+				createTilesSurface(mf.gdS, -3, 7, 3, 9, "refined-hazard-concrete-right")
+			end
+		end
+		storage.gunDeckBorderPatched = true
+	end
+
+	-- Energy Deck + terminals on every level, old power bridges migrated (design document §21) --
+	for _, mf in pairs(storage.MFTable or {}) do
+		if mf.fS ~= nil and mf.fS.valid == true then
+			-- Levels created before the planet floors were folded out of Nauvis (default properties) --
+			if mf.originPlanet == nil then mf.originPlanet = "nauvis" end
+			validatePlanetFloors(mf)
+			if mf.edS == nil or mf.edS.valid == false then mf.edS = nil createEnergyDeckSurface(mf) end
+			TRM.setupMF(mf)
+			-- Dimensional Anchor researched before it existed / lost --
+			if Util.technologyUnlocked("MFDimensionalAnchor", getForce(mf.player)) then createDimensionalAnchor(mf) end
+		end
+	end
 
 	-- Remove Existing Render Objects --
 	rendering.clear("Mobile_Factory")
+
+	-- Cable Network: register every cable and node again (render objects were just cleared) --
+	CN.init()
+	CN.rebuildAll()
+	storage.mfNet.overlays = {}
 
 	-- Create all MFPlayers if needed --
 	if storage.playersTable == nil then storage.playersTable = {} end
@@ -124,7 +169,7 @@ function onInit()
 		if fuel ~= nil
 			and fuel.fuel_value and fuel.fuel_value > 0
 			and baseMF ~= nil and baseMF.burner_prototype ~= nil
-			and baseMF.burner_prototype.fuel_categories[fuel.fuel_category]
+			and Util.fuelFits(fuel, baseMF.burner_prototype)
 		then
 			storage.MFFuel = fuel
 			_MFVehicleFuelPrototype = fuel
@@ -216,15 +261,20 @@ function whenSomethingWasPlaced(event)
 			entity.destroy()
 		end
 	end
+	-- Register cables and network nodes (only if the entity survived the placement rules) --
+	mfCall(CN.onBuilt, event)
 end
 
 -- When something is cloned --
 function whenSomethingWasCloned(event)
 	mfCall(Event.somethingWasCloned, event)
+	mfCall(CN.onBuilt, event)
 end
 
 -- When something is removed or destroyed --
 function whenSomethingWasRemoved(event)
+	-- Unregister cables and network nodes first, while the entity is still valid --
+	mfCall(CN.onRemoved, event)
 	mfCall(Event.somethingWasRemoved, event)
 end
 
@@ -250,6 +300,14 @@ end
 
 -- When a GUI Button is clicked --
 function onButtonClicked(event)
+	-- Close the MF: Base Error window --
+	if event.element.name == "MFErrorContinue" then
+		local player = getPlayer(event.player_index)
+		if player.gui.screen.MFBaseErrorWindows ~= nil and player.gui.screen.MFBaseErrorWindows.valid == true then
+			player.gui.screen.MFBaseErrorWindows.destroy()
+		end
+		return
+	end
 	if mfCall(GUI.buttonClicked, event) == true then
 		getPlayer(event.player_index).print({"gui-description.updatingGUI_Failed"})
 		mfCall(Event.clearGUI, event)
@@ -302,11 +360,25 @@ end
 -- Called when a Entity is rotated --
 function onEntityRotated(event)
 	mfCall(Event.entityRotated, event)
+	mfCall(CN.onRotated, event)
 end
 
 -- Called when a Shortcut is pressed --
 function onShortcutPressed(event)
 	mfCall(Event.onShortcut, event)
+end
+
+-- Called when a new chunk is generated --
+function onChunkGenerated(event)
+	mfCall(Event.chunkGenerated, event)
+end
+
+-- Called when a Lua Shortcut is pressed --
+function onLuaShortcut(event)
+	if event.prototype_name == "MFNetworkView" then
+		local player = getPlayer(event.player_index)
+		if player ~= nil then mfCall(CN.toggleViewMode, player) end
+	end
 end
 
 -- Called when the MFCleanGUI is sent --
@@ -359,6 +431,8 @@ script.on_event(defines.events.on_string_translated, onStringTranslated)
 script.on_event(defines.events.on_player_rotated_entity, onEntityRotated)
 script.on_event("OpenTTGUI", onShortcutPressed)
 script.on_event("CloseGUI", onShortcutPressed)
+script.on_event(defines.events.on_chunk_generated, onChunkGenerated)
+script.on_event(defines.events.on_lua_shortcut, onLuaShortcut)
 
 -- Add the Clean GUI Command --
 commands.add_command("MFClearGUI", "Clean all Mobile Factory GUIs", clearAllGUI)

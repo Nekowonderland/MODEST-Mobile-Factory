@@ -14,7 +14,7 @@ mf.collision_mask = {layers = {player = true, train = true}, consider_tile_trans
 mf.emissions_per_second = {pollution = 0.005}
 mf.consumption = "700kW"
 mf.weight = 25000
-mf.braking_power = "600kW"
+mf.braking_force = (600 * 1000) / 60
 mf.rotation_speed = 0.30 / 60
 mf.guns = {"mfTank-machine-gun"}
 mf.collision_box = {{-1.5, -2.5}, {1.0, 2.5}}
@@ -34,7 +34,7 @@ mf.animation =
 			stripes =
 			{
 				{
-				filename = "__Mobile_Factory_Graphics__/graphics/mobile-factory/mobile-factory.png",
+				filename = "__Mobile_Factory__/graphics/mobile-factory/mobile-factory.png",
 				width_in_frames = 10,
 				height_in_frames = 8
 				}
@@ -193,7 +193,7 @@ local mfI = {}
 -- mfI.type = "item-with-entity-data"
 mfI.type = "item"
 mfI.name = "MobileFactory"
-mfI.icon = "__Mobile_Factory_Graphics__/graphics/mobile-factory/tank.png"
+mfI.icon = "__Mobile_Factory__/graphics/mobile-factory/tank.png"
 mfI.icon_size = 256
 mfI.place_result = "MobileFactory"
 mfI.subgroup = "MobileFactory"
@@ -219,7 +219,7 @@ data:extend{mfR}
 local mfT = {}
 mfT.name = "MobileFactory"
 mfT.type = "technology"
-mfT.icon = "__Mobile_Factory_Graphics__/graphics/mobile-factory/tank.png"
+mfT.icon = "__Mobile_Factory__/graphics/mobile-factory/tank.png"
 mfT.icon_size = 256
 mfT.unit = {
 	count=250,

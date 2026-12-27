@@ -1,0 +1,327 @@
+Util = Util or {}
+
+-- Advenced print --
+function dprint(v)
+	game.print(serpent.block(v))
+end
+
+-- Print all Keys --
+function dprintKeys(t)
+	dprint("--- KEYS ---")
+	for k, _ in pairs(t) do
+		dprint(k)
+	end
+	dprint("------------")
+end
+
+-- Used to do a protected Function call --
+function mfCall(fName, ...)
+	-- Dont use pcall() if the game is in Instrument mode --
+	if script.active_mods["debugadapter"] then
+		fName(...)
+		return
+	end
+	-- Secure call the Function --
+	local result, error = pcall(fName, ...)
+
+	-- Check if the Function was correctly executed --
+	if result == false then
+		-- Display the Error to all Player --
+		for _, player in pairs(game.players) do
+			GAPI.createErrorWindow(error, player)
+		end
+		return true
+	end
+end
+
+-- Return the player object with his id --
+function getPlayer(id)
+	return game.players[id]
+end
+
+-- Round a Number --
+function Util.round(n)
+	return n % 1 >= 0.5 and math.ceil(n) or math.floor(n)
+end
+
+
+-- Return a splitted table of a string --
+function Util.split(str, char)
+	char = "[^" .. char .."]+"
+	local parts = {__index = table.insert}
+	setmetatable(parts, parts)
+	str:gsub(char, parts)
+	setmetatable(parts, nil)
+	parts.__index = nil
+	return parts
+end
+
+-- Return a comprehensible time --
+function Util.getRealTime(time)
+	local second = time * 86400
+	local minute = math.floor(second / 60) % 60
+	local hour = math.floor(second/3600)
+	local AMPM = hour > 12 and "AM" or "PM"
+	if hour == 12 then hour = 0 elseif hour == 0 then hour = 12 end
+	if hour > 12 then hour = hour - 12 end
+	if hour == 0 then AMPM = "AM" end
+	if minute < 10 then minute = 0 .. tostring(minute) else minute = tostring(minute) end
+	if hour < 10 then hour = 0 .. tostring(hour) else hour = tostring(hour) end
+	local realTime = {"", hour, "H", minute, " ", AMPM}
+	return realTime
+end
+
+-- Return the localised Entity Name --
+function Util.getLocEntityName(entName)
+	if prototypes.entity[entName] ~= nil then
+		return prototypes.entity[entName].localised_name
+	end
+end
+
+-- Return the localised Item Name --
+function Util.getLocItemName(itemName)
+	if itemName == nil then return nil end
+	if prototypes.item[itemName] ~= nil then
+		return prototypes.item[itemName].localised_name
+	end
+	return {itemName}
+end
+
+-- Return the localised Fluid Name --
+function Util.getLocFluidName(fluidName)
+	if fluidName == nil then return nil end
+	if prototypes.fluid[fluidName] ~= nil then
+		return prototypes.fluid[fluidName].localised_name
+	end
+	return {fluidName}
+end
+
+-- F2: get_contents() returns an array [{name=string, count=N, quality=string}]
+-- instead of the F1 dict {[item_name] = count}.
+-- This helper normalises both formats to {[item_name] = total_count}.
+function Util.getContentsFlat(inv)
+	local result = {}
+	for key, entry in pairs(inv.get_contents()) do
+		if type(entry) == "number" then
+			-- F1 dict format: {[item_name] = count}
+			result[key] = (result[key] or 0) + entry
+		elseif type(entry) == "table" then
+			if type(key) == "number" and entry.name ~= nil then
+				-- F2 array format: [{name=string, count=N, quality=string}]
+				result[entry.name] = (result[entry.name] or 0) + (entry.count or 0)
+			elseif type(key) == "string" then
+				-- F2 dict format: {[item_name] = {count=N, quality=string}}
+				result[key] = (result[key] or 0) + (entry.count or 0)
+			end
+		end
+	end
+	return result
+end
+
+-- Return the localised Recipe Name --
+function Util.getLocRecipeName(recipeName)
+	-- F2: game.recipe_prototypes → prototypes.recipe
+	-- if game.recipe_prototypes[recipeName] ~= nil then
+	-- 	return game.recipe_prototypes[recipeName].localised_name
+	if prototypes.recipe[recipeName] ~= nil then
+		return prototypes.recipe[recipeName].localised_name
+	end
+end
+
+-- Reset an Animation --
+function Util.resetAnimation(animObj, totalFrame)
+	-- F2: rendering.draw_animation returns LuaRenderObject; use obj methods
+	if animObj == nil or type(animObj) == "number" or not animObj.valid then return end
+	local animSpeed = animObj.animation_speed
+	local currentFrame = math.floor((game.tick * animSpeed) % totalFrame)
+	animObj.animation_offset = 0 - currentFrame
+end
+
+-- Unlock a recipe for all Players --
+function Util.unlockRecipeForAll(recipeName, techCondition)
+	if recipeName == nil then return end
+	for k, force in pairs(game.forces) do
+		if techCondition ~= nil and Util.technologyUnlocked(techCondition, force) == true then
+			force.recipes[recipeName].enabled = true
+		end
+	end
+end
+
+-- Test if player have this technologie unlocked --
+function Util.technologyUnlocked(name, force)
+	if force == nil then force = game.forces["player"] end
+	if force == nil then return false end
+	if force.technologies[name] ~= nil and force.technologies[name].researched then return true end
+	return false
+end
+
+-- Create Tiles at the given position and radius --
+function Util.createTilesAtPosition(position, radius, surface, tileName, force)
+	-- Check all variables --
+	if position == nil or radius == nil or surface == nil then return end
+	-- F2: "tutorial-grid" removed; default replaced with "lab-dark-1"
+	-- if tileName == nil then tileName = "tutorial-grid" end
+	if tileName == nil then tileName = "lab-dark-1" end
+	-- Ajust the radius --
+	radius = radius - 1
+	-- Create all tiles --
+	local tilesTable = {}
+	for x = 0 - radius, radius do
+		for y = 0 - radius, radius do
+			posX = math.floor(position.x) + x
+			posY = math.floor(position.y) + y
+			tilesFind = surface.find_tiles_filtered{area={{posX, posY},{posX+1, posY+1}}}
+			local replace = true
+			for k, tile in pairs(tilesFind) do
+				-- this check can somehow destroy Equalizer and kill player. See knownbugs.txt[1]
+				-- F2: condition updated to match new default tile name
+				-- if tileName == "tutorial-grid" and tile.name ~= "VoidTile" then
+				if tileName == "lab-dark-1" and tile.name ~= "VoidTile" then
+					replace = false
+				end
+			end
+			if force == true or replace == true then
+				table.insert(tilesTable, {name=tileName, position={posX, posY}})
+			end
+		end
+	end
+	-- Set tiles --
+	if table_size(tilesTable) > 0 then surface.set_tiles(tilesTable) end
+end
+
+-- Create a frame from an Item --
+function Util.itemToFrame(name, count, GUIObj, gui)
+	-- Create the Button --
+	local button = GUIObj:addButton("", gui, "item/" .. name, "item/" .. name, {"", Util.getLocItemName(name), ": ", Util.toRNumber(count)}, 37, true, true, count)
+	button.style = "MF_Fake_Button_Blue"
+	button.style.padding = 0
+	button.style.margin = 0
+end
+
+-- Create a frame from a Fluid --
+function Util.fluidToFrame(name, count, GUITable, gui)
+	-- Create the Button --
+	local button = GAPI.addButton(GUITable, "", gui, "fluid/" .. name, "fluid/" .. name, {"", Util.getLocFluidName(name), ": ", Util.toRNumber(count)}, 37, true, true, count)
+	button.style = "MF_Fake_Button_Purple"
+	button.style.padding = 0
+	button.style.margin = 0
+end
+
+-- Randomize Table --
+function Util.shuffle(array)
+	for i = table_size(array), 2, -1 do
+		local j = math.random(i)
+		array[i], array[j] = array[j], array[i]
+	end
+	return array
+end
+
+-- Calcule the Distance between two Positions --
+function Util.distance(position1, position2)
+	local x1 = position1[1] or position1.x
+	local y1 = position1[2] or position1.y
+	local x2 = position2[1] or position2.x
+	local y2 = position2[2] or position2.y
+	return ((x1 - x2) ^ 2 + (y1 - y2) ^ 2) ^ 0.5
+end
+
+-- Calcule the distance in Tiles between two Positions --
+function Util.distanceByTiles(position1, position2)
+	local x1 = position1[1] or position1.x
+	local y1 = position1[2] or position1.y
+	local x2 = position2[1] or position2.x
+	local y2 = position2[2] or position2.y
+	return math.max(math.abs(x1-x2), math.abs(y1-y2))
+end
+
+-- Transform big numbers to readable numbers --
+function Util.toRNumber(number)
+	if number == nil then return 0 end
+	local rNumber = number
+	local rSuffix = "";
+	if number >= 1000000000 then
+		rNumber = number/1000000000
+		rSuffix = " G"
+	elseif number >= 1000000 then
+		rNumber = number/1000000
+		rSuffix = " M"
+	elseif number >= 1000 then
+		rNumber = number/1000 
+		rSuffix = " k"
+	end
+
+	return string.format("%.2f", rNumber):gsub("%.0+$", "") .. rSuffix
+end
+
+-- Copy a Table --
+function Util.copyTable(t1)
+	local t2 = {}
+	for k, j in pairs(t1 or {}) do
+		t2[k] = j
+	end
+	return t2
+end
+
+-- Synchronize the Fluid between two Pipes --
+function Util.syncPipes(outPipe, inPipe, way)
+
+	if way == "input" then
+
+		-- Check the Fluidbox --
+		local fluid = FB.get(outPipe, 1)
+		if fluid == nil then return end
+
+		-- Get the Fluid inside the outPipe --
+		local FName = fluid.name
+		local fAmount = fluid.amount
+		local fTemp = fluid.temperature
+
+		-- Insert the Fluid inside the inPipe --
+		local inserted = inPipe.insert_fluid({name=FName, amount=fAmount, temperature=fTemp})
+
+		-- Remove the Fluid from the outPipe --
+		outPipe.extract_fluid{name=FName, amount=inserted}
+
+		return
+
+	end
+
+	if way == "output" then
+
+		-- Check the Fluidbox --
+		local fluid = FB.get(inPipe, 1)
+		if fluid == nil then return end
+
+		-- Get the Fluid inside the inPipe --
+		local FName = fluid.name
+		local fAmount = fluid.amount
+		local fTemp = fluid.temperature
+
+		-- Insert the Fluid inside the outPipe --
+		local inserted = outPipe.insert_fluid({name=FName, amount=fAmount, temperature=fTemp})
+
+		-- Remove the Fluid from the inPipe --
+		inPipe.extract_fluid{name=FName, amount=inserted}
+
+		return
+
+	end
+
+end
+
+-- Factorio 2.1: an item has a list of fuel categories; true if one of them burns in this burner --
+function Util.fuelFits(item, burnerPrototype)
+	if item == nil or burnerPrototype == nil or burnerPrototype.fuel_categories == nil then return false end
+	for _, category in pairs(item.fuel_categories or {}) do
+		if burnerPrototype.fuel_categories[category] then return true end
+	end
+	return false
+end
+
+-- Factorio 2.1: a recipe has a list of categories; true if one of them is in the set (category = true) --
+function Util.recipeInCategories(recipe, set)
+	for _, category in pairs(recipe.categories or {}) do
+		if set[category] then return true end
+	end
+	return false
+end

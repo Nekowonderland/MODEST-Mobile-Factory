@@ -4,7 +4,7 @@
 local rcE = {}
 rcE.type = "container"
 rcE.name = "ResourcesCollector"
-rcE.icon = "__Mobile_Factory_Graphics__/graphics/entity/ResourcesCollectorI.png"
+rcE.icon = "__Mobile_Factory__/graphics/entity/ResourcesCollectorI.png"
 rcE.icon_size = 256
 rcE.flags = {"placeable-neutral", "player-creation", "not-rotatable"}
 rcE.minable = {mining_time = 1, result = "ResourcesCollector"}
@@ -13,14 +13,14 @@ rcE.inventory_size = 50
 rcE.picture = {
 	layers = {
 		{
-			filename = "__Mobile_Factory_Graphics__/graphics/entity/ResourcesCollectorE.png",
+			filename = "__Mobile_Factory__/graphics/entity/ResourcesCollectorE.png",
 			width = 600,
 			height = 600,
 			frames = 1,
 			scale = 1/600*33*6
 		},
 		{
-			filename = "__Mobile_Factory_Graphics__/graphics/entity/ResourcesCollectorS.png",
+			filename = "__Mobile_Factory__/graphics/entity/ResourcesCollectorS.png",
 			width = 600,
 			height = 600,
 			frames = 1,
@@ -47,7 +47,7 @@ data:extend{rcE}
 local rctE = {}
 rctE.name = "ResourcesCollectorTank"
 rctE.type = "assembling-machine"
-rctE.icon = "__Mobile_Factory_Graphics__/graphics/entity/ResourcesCollectorI.png"
+rctE.icon = "__Mobile_Factory__/graphics/entity/ResourcesCollectorI.png"
 rctE.icon_size = 256
 rctE.flags = {"placeable-neutral", "player-creation", "not-rotatable"}
 rctE.minable = {mining_time = 1}
@@ -57,8 +57,7 @@ rctE.energy_usage = "1J"
 rctE.crafting_speed = 1
 rctE.crafting_categories = {"crafting"}
 rctE.energy_source = {type="void"}
-rctE.animation = {filename="__Mobile_Factory_Graphics__/graphics/Alpha.png", size=1}
-rctE.idle_animation = {filename="__Mobile_Factory_Graphics__/graphics/Alpha.png", size=1}
+rctE.graphics_set = {animation = {filename="__Mobile_Factory__/graphics/Alpha.png", size=1}}
 -- F2: British spelling removed; use American spelling
 -- rctE.squeak_behaviour = false
 rctE.squeak_behavior = false
@@ -98,11 +97,9 @@ data:extend{rctE}
 
 -- Item --
 local rcI = {}
--- F2: "item-with-tags" merged into "item"
--- rcI.type = "item-with-tags"
-rcI.type = "item"
+rcI.type = "item-with-tags"
 rcI.name = "ResourcesCollector"
-rcI.icon = "__Mobile_Factory_Graphics__/graphics/entity/ResourcesCollectorI.png"
+rcI.icon = "__Mobile_Factory__/graphics/entity/ResourcesCollectorI.png"
 rcI.icon_size = 256
 rcI.place_result = "ResourcesCollector"
 rcI.subgroup = "DimensionalStuff"
@@ -129,7 +126,7 @@ data:extend{rcR}
 local rcT = {}
 rcT.name = "ResourcesCollector"
 rcT.type = "technology"
-rcT.icon = "__Mobile_Factory_Graphics__/graphics/entity/ResourcesCollectorI.png"
+rcT.icon = "__Mobile_Factory__/graphics/entity/ResourcesCollectorI.png"
 rcT.icon_size = 256
 rcT.unit = {
 	count=15,
@@ -148,11 +145,11 @@ local rcAn = {}
 rcAn.name = "ResourcesCollectorAn"
 rcAn.type = "animation"
 rcAn.frame_count = 60
-rcAn.filename = "__Mobile_Factory_Graphics__/graphics/entity/ResourcesCollectorAn.png"
+rcAn.filename = "__Mobile_Factory__/graphics/entity/ResourcesCollectorAn.png"
 rcAn.size = 600
 rcAn.line_length = 10
 rcAn.animation_speed = 1
 rcAn.scale = 1/600*33*6
-rcAn.flags = {"terrain"}
+-- rcAn.flags: "terrain" entfernt – verursacht in F2 schwarzen Hintergrund
 rcAn.draw_as_glow = true
 data:extend{rcAn}

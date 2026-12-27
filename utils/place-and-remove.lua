@@ -12,17 +12,71 @@ function Event.somethingWasPlaced(event)
 
 	-- Get Values --
 	local entity = event.created_entity or event.entity or event.destination
-	if entity == nil or entity.last_user == nil then return end
-	local MFPlayer = getMFPlayer(event.player_index or entity.last_user.index)
-	local playerMF = getCurrentMF(event.player_index or entity.last_user.index)
+	if entity == nil then return end
 
 	-- Find Mobile Factory Floor and MFPlayerName from Surface --
 	local entitySurface = entity.surface
 	local entitySurfaceName = entitySurface.name
 	local MFFloor, surfacePlayer = getMFFloor(entitySurfaceName)
 
+	-- Handle Gun Deck surface placements before any last_user/MFPlayer checks,
+	-- because turrets don't always have last_user set and the deck MF is
+	-- identified via the surface name alone.
+	if MFFloor == _mfGunDeckSurfaceName then
+		local deckMF = getMF(surfacePlayer)
+		if deckMF == nil then return end
+		local actualType = entity.type == "entity-ghost" and entity.ghost_type or entity.type
+		local actualName = entity.type == "entity-ghost" and entity.ghost_name or entity.name
+		local isTurret = string.find(actualType, "turret", 1, true)
+		-- Cables, Access Points and Matter Interactors: AP → cable → MI → inserter → turret --
+		local isNetwork = CN.cableInfos(actualName) ~= nil or CN.nodeKind(actualName) == "ap" or actualName == "MatterInteractor" or actualName == "MFNetworkStorage" or actualName == "MFTerminal"
+		-- Energy Cubes, Lasers and the Dispenser (plus vanilla accumulators) power the deck without cables --
+		local isEnergy = _mfEnergyStructures[actualName] ~= nil or actualName == "EnergyDispenser"
+		local isAllowed = isTurret
+		                  or isNetwork
+		                  or isEnergy
+		                  or actualType == "accumulator"
+		                  or actualType == "container"
+		                  or actualType == "logistic-container"
+		                  or actualType == "inserter"
+		                  or actualType == "transport-belt"
+		                  or actualType == "underground-belt"
+		                  or actualType == "splitter"
+		                  or actualType == "electric-pole"
+		                  or actualType == "loader-1x1"
+		                  or actualType == "loader"
+		if isAllowed then
+			if entity.type ~= "entity-ghost" and isTurret then
+				GD.registerTurret(deckMF, entity)
+			end
+			-- Network and energy entities go through the normal object creation below --
+			if isNetwork ~= true and isEnergy ~= true then return end
+		else
+			local playerIdx = event.player_index or (entity.last_user and entity.last_user.index)
+			local MFPlayer = getMFPlayer(playerIdx)
+			if MFPlayer then MFPlayer.ent.print({"gui-description.GunDeckTurretsOnly"}) end
+			-- Save item name before destroying; event.stack may be nil (robots/blueprints)
+			local itemToReturn = nil
+			if event.stack ~= nil and event.stack.valid_for_read then
+				itemToReturn = event.stack.name
+			elseif entity.prototype.items_to_place_this ~= nil and #entity.prototype.items_to_place_this > 0 then
+				itemToReturn = entity.prototype.items_to_place_this[1].name
+			end
+			entity.destroy()
+			if itemToReturn ~= nil then
+				local player = getPlayer(playerIdx)
+				if player ~= nil then player.insert{name=itemToReturn, count=1} end
+			end
+			return
+		end
+	end
+
+	if entity.last_user == nil then return end
+	local MFPlayer = getMFPlayer(event.player_index or entity.last_user.index)
+	local playerMF = getCurrentMF(event.player_index or entity.last_user.index)
+
 	-- Check the Values --
-	if entity == nil or MFPlayer == nil or playerMF == nil then return end
+	if MFPlayer == nil or playerMF == nil then return end
 
 	-- Adjust Entity to Expected Place --
 	event.created_entity = event.created_entity or event.entity or event.destination
@@ -57,12 +111,20 @@ function Event.somethingWasPlaced(event)
 			MFPlayer.ent.print({"", locName, " ", {"gui-description.PlaceableOutsideTheFactory"}})
 			destroyEntity = true
 		-- Prevent to place inside the Control Center --
-		elseif objInfo.canInCC ~= true and objInfo.canInCCAnywhere ~= true and MFFloor == _mfControlSurfaceName then
+		elseif objInfo.canInCC ~= true and objInfo.canInCCAnywhere ~= true and objInfo.alsoInCC ~= true and MFFloor == _mfControlSurfaceName then
 			MFPlayer.ent.print({"", locName, " ", {"gui-description.CCNotPlaceable"}})
+			destroyEntity = true
+		-- Allowed inside the Control Center, but only on the Constructible Area --
+		elseif objInfo.alsoInCC == true and MFFloor == _mfControlSurfaceName and checkCCTile(entity) == false then
+			MFPlayer.ent.print({"", locName, " ", {"gui-description.PlaceableInsideTheCCCArea"}})
 			destroyEntity = true
 		-- Allow to place inside the Constructible Area --
 		elseif objInfo.canInCC == true and objInfo.canInCCAnywhere ~= true and checkCCTile(entity) == false then
 			MFPlayer.ent.print({"", locName, " ", {"gui-description.PlaceableInsideTheCCCArea"}})
+			destroyEntity = true
+		-- Only one terminal per Mobile Factory level --
+		elseif entName == "MFTerminal" and type ~= "entity-ghost" and TRM.canPlace(entity) == false then
+			MFPlayer.ent.print({"", locName, " ", {"gui-description.MFTerminalOnePerLevel"}})
 			destroyEntity = true
 		end
 	else
@@ -84,11 +146,14 @@ function Event.somethingWasPlaced(event)
 			destroyEntity = true
 		elseif destroyEntity == false then
 			MF.internalEnergyObj:setEnt(entity)
+			local tags = nil
 			if event.stack ~= nil and event.stack.valid_for_read == true then
-				local tags = event.stack.get_tag("Infos")
-				if tags ~= nil then
-					MF.internalEnergyObj:itemTagsToContent(tags)
-				end
+				tags = event.stack.get_tag("Infos")
+			elseif event.tags ~= nil then
+				tags = event.tags["Infos"]
+			end
+			if tags ~= nil then
+				MF.internalEnergyObj:itemTagsToContent(tags)
 			end
 			return
 		end
@@ -106,11 +171,14 @@ function Event.somethingWasPlaced(event)
 			destroyEntity = true
 		elseif destroyEntity == false then
 			MF.internalQuatronObj:setEnt(entity)
+			local tags = nil
 			if event.stack ~= nil and event.stack.valid_for_read == true then
-				local tags = event.stack.get_tag("Infos")
-				if tags ~= nil then
-					MF.internalQuatronObj:itemTagsToContent(tags)
-				end
+				tags = event.stack.get_tag("Infos")
+			elseif event.tags ~= nil then
+				tags = event.tags["Infos"]
+			end
+			if tags ~= nil then
+				MF.internalQuatronObj:itemTagsToContent(tags)
 			end
 			return
 		end
@@ -118,9 +186,21 @@ function Event.somethingWasPlaced(event)
 
 	-- Return the Item to the Player if the Entity was destroyed and stop --
 	if destroyEntity == true then
-		entity.destroy()
+		-- event.stack is only valid_for_read while the source stack still holds at least
+		-- one item - placing the LAST item of a stack empties it out from under us, so
+		-- event.stack goes invalid by the time we get here and the refund below used to
+		-- silently do nothing, destroying the entity and eating the player's only copy of
+		-- the item. Fall back to the entity's own placeable item name (same pattern as the
+		-- Gun Deck rejection above) whenever the stack itself can't tell us anymore.
+		local itemToReturn = nil
 		if event.stack ~= nil and event.stack.valid_for_read == true then
-			MFPlayer.ent.get_main_inventory().insert(event.stack)
+			itemToReturn = event.stack.name
+		elseif entity.prototype.items_to_place_this ~= nil and #entity.prototype.items_to_place_this > 0 then
+			itemToReturn = entity.prototype.items_to_place_this[1].name
+		end
+		entity.destroy()
+		if itemToReturn ~= nil then
+			MFPlayer.ent.get_main_inventory().insert{name=itemToReturn, count=1}
 		end
 		return
 	end
@@ -137,13 +217,14 @@ function Event.somethingWasPlaced(event)
 			objTable.blueprintTagsToSettings(obj, event.tags)
 		end
 		-- Check if there are Item Tags --
-		-- F2: .type == "item-with-tags" always false; check tags directly via get_tag
-		-- if event.stack ~= nil and event.stack.valid_for_read == true and event.stack.type == "item-with-tags" and objTable.itemTagsToContent ~= nil then
-		if event.stack ~= nil and event.stack.valid_for_read == true and objTable.itemTagsToContent ~= nil then
-			local tags = event.stack.get_tag("Infos")
-			if tags ~= nil then
-				objTable.itemTagsToContent(obj, tags)
-			end
+		local tags = nil
+		if event.stack ~= nil and event.stack.valid_for_read == true then
+			tags = event.stack.get_tag("Infos")
+		elseif event.tags ~= nil then
+			tags = event.tags["Infos"]
+		end
+		if tags ~= nil and objTable.itemTagsToContent ~= nil then
+			objTable.itemTagsToContent(obj, tags)
 		end
 		-- Validate properties taken from Blueprint or Item Tags
 		if objTable.validate ~= nil then
@@ -162,13 +243,14 @@ function Event.somethingWasPlaced(event)
 			obj:blueprintTagsToSettings(event.tags)
 		end
 		-- Check if there are Item Tags --
-		-- F2: .type == "item-with-tags" always false; check via get_tag directly
-		-- if event.stack ~= nil and event.stack.valid_for_read == true and event.stack.type == "item-with-tags" then
+		local tags = nil
 		if event.stack ~= nil and event.stack.valid_for_read == true then
-			local tags = event.stack.get_tag("Infos")
-			if tags ~= nil then
-				obj:itemTagsToContent(tags)
-			end
+			tags = event.stack.get_tag("Infos")
+		elseif event.tags ~= nil then
+			tags = event.tags["Infos"]
+		end
+		if tags ~= nil then
+			obj:itemTagsToContent(tags)
 		end
 		-- Validate properties taken from Blueprint or Item Tags
 		if obj.validate then
@@ -205,6 +287,33 @@ function Event.somethingWasRemoved(event)
 	-- Get and Check the Entity --
 	local removedEnt = event.entity
 	if removedEnt == nil or removedEnt.valid == false then return end
+
+	-- Handle Gun Deck entity removal --
+	local removedFloor, removedSurfacePlayer = getMFFloor(removedEnt.surface.name)
+	if removedFloor == _mfGunDeckSurfaceName then
+		local deckMF = getMF(removedSurfacePlayer)
+		if deckMF ~= nil then
+			GD.unregisterTurret(deckMF, removedEnt.unit_number)
+		end
+		-- MF objects on the Gun Deck (the generic entsTable-based removal path below never runs --
+		-- for Gun Deck placements, this branch always returns before reaching it) --
+		local obj = storage.entsTable[removedEnt.unit_number]
+		local objInfo = storage.objTable[removedEnt.name]
+		if obj == nil and objInfo ~= nil and objInfo.tableName ~= nil then
+			obj = storage[objInfo.tableName][removedEnt.unit_number]
+		end
+		if obj ~= nil and obj.remove ~= nil then
+			-- Keep the content of a Network Storage when it is mined --
+			if obj.contentToItemTags ~= nil and event.buffer ~= nil and event.buffer[1] ~= nil then
+				obj:contentToItemTags(event.buffer[1])
+			end
+			obj:remove()
+		end
+		if objInfo ~= nil and objInfo.tableName ~= nil then
+			storage[objInfo.tableName][removedEnt.unit_number] = nil
+		end
+		return
+	end
 
 	-- Get and Check the Values --
 	local obj = storage.entsTable[removedEnt.unit_number] or storage.objectsTable[removedEnt.unit_number]
@@ -275,6 +384,43 @@ function Event.somethingWasRemoved(event)
 
 end
 
+-- Planet floors (design document §13.5) are extended with the tile of their planet only, --
+-- DimensionalTile-<planet> fits nowhere else and the DimensionalTile not on planet floors. --
+-- Returns the locale key of the reason if tileName may not be placed on the surface --
+local function planetTileRefusal(tileName, surface, MFFloor)
+	local tilePlanet = string.match(tileName, "^DimensionalTile%-(.+)$")
+	local floorPlanet = MFFloor == _mfSurfaceName and string.match(surface.name, _mfPlanetFloorSeparator .. "(.+)$") or nil
+	if tilePlanet ~= nil and tilePlanet ~= floorPlanet then return "gui-description.PlanetTileWrongFloor" end
+	if tileName == "DimensionalTile" and floorPlanet ~= nil then return "gui-description.DimensionalTileWrongFloor" end
+	return nil
+end
+
+-- Undo placed tiles: old tiles back, placed items back, mined old tiles out of the inventory again --
+local function undoPlacedTiles(event, surface)
+	local inv = event.inventory
+	if (inv == nil or inv.valid == false) and event.player_index ~= nil then
+		inv = game.get_player(event.player_index).get_main_inventory()
+	end
+	local itemName = event.item and event.item.name
+	local placed, minedBack = 0, {}
+	for _, tile in pairs(event.tiles) do
+		Util.createTilesAtPosition(tile.position, 1, surface, tile.old_tile.name, true)
+		placed = placed + 1
+		local mined = tile.old_tile.mineable_properties
+		if mined and mined.minable == true then
+			for _, product in pairs(mined.products or {}) do
+				if product.type == "item" then minedBack[product.name] = (minedBack[product.name] or 0) + (product.amount or 1) end
+			end
+		end
+	end
+	if inv == nil then return end
+	for name, count in pairs(minedBack) do inv.remove{name=name, count=count} end
+	if itemName ~= nil and placed > 0 then
+		local inserted = inv.insert{name=itemName, count=placed, quality=event.quality and event.quality.name}
+		if inserted < placed then surface.spill_item_stack{position=event.tiles[1].position, stack={name=itemName, count=placed - inserted}} end
+	end
+end
+
 -- Called when Tiles are placed --
 function tilesWasPlaced(event)
 	-- Get the Values --
@@ -283,29 +429,48 @@ function tilesWasPlaced(event)
 	-- local surface = game.get_surface(event.surface_index or event.created_entity.surface.index)
 	local surface = game.get_surface(event.surface_index or (event.entity or event.created_entity).surface.index)
 	local MFFloor = getMFFloor(surface.name)
+	-- The Dimensional Anchor counts the floor of this level again --
+	if MFFloor ~= nil then ANC.areaChanged(surface) end
 
-	-- Prevent to place Tiles inside the Control Center --
-	if event.tiles ~= nil and MFFloor == _mfControlSurfaceName then
+	-- Prevent to place Tiles inside the Control Center and on the Gun Deck (its size comes from research) --
+	local noTiles = MFFloor == _mfControlSurfaceName or MFFloor == _mfGunDeckSurfaceName
+	local noTilesMsg = MFFloor == _mfGunDeckSurfaceName and "gui-description.GunDeckNoTiles" or "gui-description.CCNotPlaceable"
+	if event.tiles ~= nil and noTiles then
 		-- Remove the Tiles --
 		for _, tile in pairs(event.tiles) do
 			Util.createTilesAtPosition(tile.position, 1, surface, tile.old_tile.name, true)
 		end
 		-- Try to send a message to the Player --
 		if MFPlayer ~= nil and event.stack ~= nil and event.stack.valid_for_read == true then
-			MFPlayer.ent.print({"", {"item-name." .. event.stack.name }, " ", {"gui-description.CCNotPlaceable"}})
+			MFPlayer.ent.print({"", {"item-name." .. event.stack.name }, " ", {noTilesMsg}})
 		end
 		return
+	end
+	-- Planet tiles only on their own planet floor --
+	if event.tiles ~= nil and event.tile ~= nil then
+		local refusal = planetTileRefusal(event.tile.name, surface, MFFloor)
+		if refusal ~= nil then
+			undoPlacedTiles(event, surface)
+			if MFPlayer ~= nil and event.item ~= nil then
+				MFPlayer.ent.print({"", event.item.localised_name, " ", {refusal}})
+			end
+			return
+		end
 	end
 	-- Prevent to place a Ghost --
 	-- F2: event.created_entity renamed to event.entity
 	-- if event.created_entity ~= nil and MFFloor == _mfControlSurfaceName then
 	local _ghostEnt = event.entity or event.created_entity
-	if _ghostEnt ~= nil and MFFloor == _mfControlSurfaceName then
+	if _ghostEnt ~= nil and _ghostEnt.valid and _ghostEnt.name == "tile-ghost" and planetTileRefusal(_ghostEnt.ghost_name, surface, MFFloor) ~= nil then
+		_ghostEnt.destroy()
+		return
+	end
+	if _ghostEnt ~= nil and noTiles then
 		-- Destroy the Ghost --
 		_ghostEnt.destroy()
 		-- Try to send a message to the Player --
 		if MFPlayer ~= nil and event.stack ~= nil and event.stack.valid_for_read == true then
-			MFPlayer.ent.print({"", {"item-name." .. event.stack.name }, " ", {"gui-description.CCNotPlaceable"}})
+			MFPlayer.ent.print({"", {"item-name." .. event.stack.name }, " ", {noTilesMsg}})
 		end
 		return
 	end

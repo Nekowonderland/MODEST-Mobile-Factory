@@ -8,8 +8,8 @@ for _, da in pairs(storage.dataAssemblerTable or {}) do
 		for _, product in ipairs(recipePrototype.products) do
 			if prototypes.item[product.name] ~= nil then
 				table.insert(recipe.products, {name=product.name, type=product.type, amount=product.amount, probability = product.probability or 1,sprite="item/" .. product.name, tooltip=prototypes.item[product.name].localised_name})
-			elseif game.fluid_prototypes[product.name] ~= nil then
-				table.insert(recipe.products, {name=product.name, type=product.type, amount=product.amount, probability = product.probability or 1, sprite="fluid/" .. product.name, tooltip=game.fluid_prototypes[product.name].localised_name})
+			elseif prototypes.fluid[product.name] ~= nil then
+				table.insert(recipe.products, {name=product.name, type=product.type, amount=product.amount, probability = product.probability or 1, sprite="fluid/" .. product.name, tooltip=prototypes.fluid[product.name].localised_name})
 			end
 		end
 		-- Select default main product
@@ -25,8 +25,8 @@ for _, da in pairs(storage.dataAssemblerTable or {}) do
 		for _, ingredient in ipairs(recipe.ingredients) do
 			if prototypes.item[ingredient.name] ~= nil then
 				ingredient.tooltip = prototypes.item[ingredient.name].localised_name
-			elseif game.fluid_prototypes[ingredient.name] ~= nil then
-				ingredient.tooltip = game.fluid_prototypes[ingredient.name].localised_name
+			elseif prototypes.fluid[ingredient.name] ~= nil then
+				ingredient.tooltip = prototypes.fluid[ingredient.name].localised_name
 			else
 				ingredient.tooltip = ""
 			end

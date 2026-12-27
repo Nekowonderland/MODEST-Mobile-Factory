@@ -190,6 +190,8 @@ function QL:nextLaser(lastLaser, eiFound, slowerLaserSpeed)
 		local ei = EI.findEIStructures(self, true)
 		-- Check the EI --
 		if ei == nil or ei.ent == nil or ei.ent.valid == false then return false end
+		-- Prevent self-loop: skip if the found source is the same entity as the receiver
+		if ei.entID == receiver.entID then return false end
 		-- Set this Laser as the slower --
 		slowerLaserSpeed = EI.speed(self)
 		-- Check the next Target --

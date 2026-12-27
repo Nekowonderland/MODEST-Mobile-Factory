@@ -88,7 +88,7 @@ function FI:update()
     
     -- Update the level Sprite --
     local amount = nil
-    local capacity = self.ent.fluidbox.get_capacity(1)
+    local capacity = FB.capacity(self.ent, 1)
     for _, i in pairs(self.ent.get_fluid_contents()) do
         amount = math.floor(i)
     end
@@ -102,17 +102,14 @@ function FI:update()
         end
 	end
 	
-	-- Try to find a Network Access Point if needed --
-	if valid(self.networkAccessPoint) == false or self.dataNetwork ~= self.networkAccessPoint.dataNetwork then
-		self.networkAccessPoint = self.dataNetwork:getCloserNAP(self)
+	-- Try to find a Network Access Point if needed (Deep Tanks are only reachable through the pool) --
+	local _, changed = CN.updateAccessPoint(self, true)
+	if changed == true and CN.legacy() then
 		self.selectedInv = nil
-		if self.networkAccessPoint ~= nil then
-			self.networkAccessPoint.objTable[self.ent.unit_number] = self
-		end
 	end
 
 	-- Set Active or Not --
-	if self.networkAccessPoint ~= nil and EI.energy(self.networkAccessPoint) > 0 then
+	if CN.isPowered(self.networkAccessPoint) then
 		self:setActive(true)
 	else
 		self:setActive(false)
@@ -195,9 +192,9 @@ function FI:getTooltipInfos(GUITable, mainFrame, justCreated)
 				end
 
 				if fluid then
-					invs[k+1] = {"", "[img=fluid/"..fluid.."] ", prototypes.fluid[fluid].localised_name, " - ", deepTank.ID}
+					invs[i] = {"", "[img=fluid/"..fluid.."] ", prototypes.fluid[fluid].localised_name, " - ", deepTank.ID}
 				else
-					invs[k+1] = {"", "", {"gui-description.Empty"}, "", " - ", deepTank.ID}
+					invs[i] = {"", "", {"gui-description.Empty"}, "", " - ", deepTank.ID}
 				end
 
 				if self.selectedInv and type(self.selectedInv) == "table" and self.selectedInv.entID == deepTank.entID then
@@ -289,15 +286,21 @@ function FI:updateInventory()
     -- Check the selected Inventory --
     if self.selectedInv == 0 or valid(self.selectedInv) == false then return end
 
+    -- Get the bandwidth budget (unlimited in legacy wireless mode) --
+    local net = CN.view(self)
+    if net == nil then return end
+    local budget = net:fluidBudget()
+    if budget < 1 then return end
+
     -- Get both Tanks and their characteristics --
     local localTank = self.ent
     local distantTank = self.selectedInv
     local localFluid = nil
 
     -- Get the Fluid inside the local Tank --
-    for i=1,#localTank.fluidbox do
-		if localTank.fluidbox[i] then
-			localFluid = localTank.fluidbox[i]
+    for i=1,FB.count(localTank) do
+		if FB.get(localTank, i) then
+			localFluid = FB.get(localTank, i)
 			break
 		end
 	end
@@ -306,21 +309,27 @@ function FI:updateInventory()
     if self.selectedMode == "input" then
 		-- Do Nothing if no Fluid
 		if localFluid == nil then return end
+        -- Only offer what the bandwidth allows --
+        local offer = {name=localFluid.name, amount=math.min(localFluid.amount, budget), temperature=localFluid.temperature}
         -- Check the local and distant Tank --
-        if distantTank:canAccept(localFluid) == false then return end
+        if distantTank:canAccept(offer) == false then return end
         -- Send the Fluid --
-        local amountAdded = distantTank:addFluid(localFluid)
+        local amountAdded = distantTank:addFluid(offer)
         -- Remove the local Fluid --
-		localTank.remove_fluid{name=localFluid.name, amount=amountAdded, minimum_temperature = -300, maximum_temperature = 1e7}
+		localTank.extract_fluid{name=localFluid.name, amount=amountAdded, minimum_temperature = -300, maximum_temperature = 1e7}
+		net:spendFluid(amountAdded)
+		CN.addTransfer(self, amountAdded / _mfNetworkConfig.fluidPerUnit)
 	-- Output mode --
     elseif self.selectedMode == "output" then
         -- Check the local and distant Tank --
         if localFluid and localFluid.name ~= distantTank.inventoryFluid then return end
         if distantTank.inventoryFluid == nil or distantTank.inventoryCount == 0 then return end
         -- Get the Fluid --
-        local amountAdded = localTank.insert_fluid({name=distantTank.inventoryFluid, amount=distantTank.inventoryCount, temperature = distantTank.inventoryTemperature})
+        local amountAdded = localTank.insert_fluid({name=distantTank.inventoryFluid, amount=math.min(distantTank.inventoryCount, budget), temperature = distantTank.inventoryTemperature})
         -- Remove the distant Fluid --
         distantTank:getFluid({name = distantTank.inventoryFluid, amount = amountAdded})
+        net:spendFluid(amountAdded)
+        CN.addTransfer(self, amountAdded / _mfNetworkConfig.fluidPerUnit)
     end
 end
 

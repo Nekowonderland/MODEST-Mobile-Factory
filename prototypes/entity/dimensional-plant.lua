@@ -3,16 +3,17 @@
 -- Entity --
 dpE = table.deepcopy(data.raw["assembling-machine"]["chemical-plant"])
 dpE.name = "DimensionalPlant"
-dpE.icon = "__Mobile_Factory_Graphics__/graphics/icons/DimensionalPlant.png"
+dpE.icon = "__Mobile_Factory__/graphics/icons/DimensionalPlant.png"
 dpE.icon_size = 32
 dpE.icon_mipmaps = 1
 dpE.minable = {mining_time = 0.3, result = "DimensionalPlant"}
 dpE.crafting_categories = {"Elements"}
-dpE.animation = make_4way_animation_from_spritesheet({
+-- F2: assembling-machine animation moved into graphics_set
+dpE.graphics_set = {animation = make_4way_animation_from_spritesheet({
 	layers =
 		{
 		{
-          filename = "__Mobile_Factory_Graphics__/graphics/entity/DimensionalPlant.png",
+          filename = "__Mobile_Factory__/graphics/entity/DimensionalPlant.png",
           width = 220,
           height = 292,
           frame_count = 24,
@@ -30,14 +31,15 @@ dpE.animation = make_4way_animation_from_spritesheet({
           draw_as_shadow = true,
           scale = 0.5
 		}
-	}})
+	}})}
+dpE.animation = nil
 data:extend{dpE}
 
 -- Item --
 local dpI = {}
 dpI.type = "item"
 dpI.name = "DimensionalPlant"
-dpI.icon = "__Mobile_Factory_Graphics__/graphics/icons/DimensionalPlant.png"
+dpI.icon = "__Mobile_Factory__/graphics/icons/DimensionalPlant.png"
 dpI.icon_size = 32
 dpI.place_result = "DimensionalPlant"
 dpI.subgroup = "DimensionalStuff"
@@ -63,7 +65,7 @@ data:extend{dpR}
 local dpT = {}
 dpT.name = "DimensionalPlant"
 dpT.type = "technology"
-dpT.icon = "__Mobile_Factory_Graphics__/graphics/icons/DimensionalPlant.png"
+dpT.icon = "__Mobile_Factory__/graphics/icons/DimensionalPlant.png"
 dpT.icon_size = 32
 dpT.unit = {
 	count=1200,

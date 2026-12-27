@@ -44,15 +44,7 @@ end
 -- Teleport the player outside the Mobile Factory --
 function teleportPlayerOutside(player)
 	-- Find the Mobile Factory --
-	local MF = nil
-	for _, mf in pairs(storage.MFTable) do
-		if mf.fS ~= nil and mf.fS.valid == true and mf.fS.name == player.surface.name then
-			MF = mf
-		end
-		if mf.ccS ~= nil and mf.ccS.valid == true and mf.ccS.name == player.surface.name then
-			MF = mf
-		end
-	end
+	local MF = getMFBySurface(player.surface)
 	if MF == nil then return end
 	-- Check if the Mobile Factory Vehicle is valid --
 	if MF.ent == nil or MF.ent.valid == false then
@@ -99,15 +91,7 @@ end
 -- Teleport the Player to the Driver Seat --
 function teleportPlayerToDriverSeat(player)
 -- Find the Mobile Factory --
-	local MF = nil
-	for _, mf in pairs(storage.MFTable) do
-		if mf.fS ~= nil and mf.fS.valid == true and mf.fS.name == player.surface.name then
-			MF = mf
-		end
-		if mf.ccS ~= nil and mf.ccS.valid == true and mf.ccS.name == player.surface.name then
-			MF = mf
-		end
-	end
+	local MF = getMFBySurface(player.surface)
 	if MF == nil then return end
 	-- Check if the Mobile Factory Vehicle is valid --
 	if MF.ent == nil or MF.ent.valid == false then
@@ -131,28 +115,21 @@ function teleportPlayerToDriverSeat(player)
 	end
 end
 
--- Teleport the player from the Factory to the Control Center --
-function teleportPlayerToControlCenter(player, MF)
-	-- Check the Player --
-	if player == nil then return end
-	if MF == nil then return end
-	-- Check if the Control Center Surface is valid --
-	if MF.ccS == nil then game.print({"", {"gui-description.CCSLost"}}) return end
-	-- Teleport the Player --
-	player.teleport({0,4}, MF.ccS)
-	-- Play the sound --
-	player.surface.play_sound{path="MFEnter", position=player.position}
-end
-
--- Teleport the player from Control Center to the Factory --
-function teleportPlayerToFactory(player, MF)
-	-- Check the Player --
-	if player == nil then return end
-	if MF == nil then return end
-	-- Check if the Factory Surface is valid --
-	if MF.fS == nil then player.print({"", {"gui-description.FSLost"}}) return end
-	-- Teleport the Player --
-	player.teleport({0,-30}, MF.fS)
-	-- Play the sound --
+-- Teleport the player to another level of the Mobile Factory (Terminal GUI, design document §21.12). --
+-- The player arrives next to the terminal of that level, or at its default terminal spot if the --
+-- terminal was mined --
+function teleportPlayerToLevel(player, MF, key)
+	if player == nil or MF == nil then return end
+	local surface = MF[key]
+	if surface == nil or surface.valid == false then player.print({"", {"gui-description.MFLevelLost"}}) return end
+	-- A level at rest can't be entered (Dimensional Anchor, design document §22.6) --
+	if ANC.isFrozen(surface) then player.print({"gui-description.AnchorLevelAtRest"}) return end
+	local terminal = TRM.get(MF, key)
+	local default = TRM.defaultPosition(key)
+	local pos = terminal ~= nil and terminal.position or {x=default[1], y=default[2]}
+	-- South of the terminal (the console faces south) --
+	local target = {x=pos.x, y=pos.y + 2}
+	target = surface.find_non_colliding_position("character", target, 10, 0.5) or target
+	player.teleport(target, surface)
 	player.surface.play_sound{path="MFEnter", position=player.position}
 end

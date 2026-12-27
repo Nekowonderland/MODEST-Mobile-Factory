@@ -95,7 +95,7 @@ function GUI.updateOptionGUIMFTab(GUITable)
 	local playersList = {}
 	for k, player in pairs(game.players) do
 		if k ~= playerIndex then
-			playersList[k] = player.name
+			table.insert(playersList, player.name)
 		end
 	end
 
@@ -199,11 +199,19 @@ function GUI.updateOptionGUIGameTab(GUITable)
 	FILOption.enabled = MFPlayer.ent.admin
 
 	-- Create the Category List --
+	-- A drop-down needs a dense, sorted array (a table keyed by name fails: "Value must be a list") --
 	local categoryList = {}
+	local seen = {}
 	-- F2: game.recipe_prototypes → prototypes.recipe
 	for _, recipe in pairs(prototypes.recipe) do
-		categoryList[recipe.category] = recipe.category
+		for _, category in pairs(recipe.categories) do
+			if seen[category] == nil then
+				seen[category] = true
+				table.insert(categoryList, category)
+			end
+		end
 	end
+	table.sort(categoryList)
 
 	-- Add Data Network Options --
 	GAPI.addSubtitle(GUITable, "", flow, {"gui-description.DataNetwork"})
@@ -257,5 +265,9 @@ function GUI.updateOptionGUISystemTab(GUITable)
 	if script.active_mods["Mobile_Factory-Erya"] == nil or script.active_mods["Mobile_Factory-Erya"] < "0.4.0" or MFPlayer.ent.admin == false then
 		EryaDebugCheckbox.enabled = false
 	end
+
+	-- Add the GunDeck Debug Option --
+	GAPI.addLabel(GUITable, "", flow, {"gui-description.GunDeckDebugLabel"}, nil, "", false, nil, _mfLabelType.yellowTitle)
+	GAPI.addCheckBox(GUITable, "Opt.GUI.GunDeckDebugOption", flow, {"gui-description.GunDeckDebugOption"}, {"gui-description.GunDeckDebugOptionTT"}, MFPlayer.varTable.gunDeckDebug or false)
 
 end

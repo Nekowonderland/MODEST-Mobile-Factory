@@ -133,3 +133,63 @@ dpT3.effects =
 	{type="nothing", effect_description={"description.DimensionalPole3"}},
 }
 data:extend{dpT3}
+
+-- Hidden accumulators used as power bridge between deployed pole pairs (outer ↔ inner surface)
+-- Outer: tiny buffer, extreme flow → acts as fast conduit to world grid
+-- Inner: large buffer, moderate flow → persistent factory battery
+local _mfdpa_tiers = {
+    {
+        outer = {name="MFDeployedPoleAccOuter1", buffer="2MJ",   flow="2GW"},
+        inner = {name="MFDeployedPoleAccInner1", buffer="200MJ", flow="100MW"},
+    },
+    {
+        outer = {name="MFDeployedPoleAccOuter2", buffer="10MJ",  flow="10GW"},
+        inner = {name="MFDeployedPoleAccInner2", buffer="1GJ",   flow="500MW"},
+    },
+    {
+        outer = {name="MFDeployedPoleAccOuter3", buffer="100MJ", flow="100GW"},
+        inner = {name="MFDeployedPoleAccInner3", buffer="10GJ",  flow="5GW"},
+    },
+}
+local function _makePoleAcc(spec)
+    return {
+        type = "accumulator",
+        name = spec.name,
+        icon = dpE1.icon,
+        icon_size = dpE1.icon_size,
+        flags = {"not-blueprintable", "not-deconstructable"},
+        max_health = 1,
+        collision_box = {{0, 0}, {0, 0}},
+        selection_box = {{0, 0}, {0, 0}},
+        collision_mask = {layers = {}},
+        selectable_in_game = false,
+        circuit_wire_max_distance = 0,
+        energy_source = {
+            type = "electric",
+            buffer_capacity = spec.buffer,
+            usage_priority = "tertiary",
+            input_flow_limit = spec.flow,
+            output_flow_limit = spec.flow,
+            render_no_power_icon = false,
+            render_no_network_icon = false
+        },
+        charge_cooldown = 0,
+        discharge_cooldown = 0,
+        working_sound = nil,
+        charge_animation = nil,
+        discharge_animation = nil,
+        charge_light = nil,
+        discharge_light = nil,
+        vehicle_impact_sound = nil,
+        chargable_graphics = { picture = {layers = {{
+            filename = "__Mobile_Factory__/graphics/Alpha.png",
+            priority = "high",
+            width = 132,
+            height = 132,
+        }}}}
+    }
+end
+for _, tier in pairs(_mfdpa_tiers) do
+    data:extend{_makePoleAcc(tier.outer)}
+    data:extend{_makePoleAcc(tier.inner)}
+end

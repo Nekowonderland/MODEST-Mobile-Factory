@@ -19,7 +19,7 @@ dfR.type = "recipe"
 dfR.name = "OmniDimFluid"
 dfR.energy_required = 0.3
 dfR.enabled = true
-dfR.category = "crafting-with-fluid"
+dfR.categories = {"crafting-with-fluid"}
 dfR.ingredients =
     {
 		{type="fluid", name="omnic-water", amount=1}

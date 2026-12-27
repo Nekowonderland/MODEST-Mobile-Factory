@@ -14,6 +14,7 @@ MI = {
 	dataNetwork = nil,
 	networkAccessPoint = nil,
 	selectedFilter = nil,
+	circuitControlled = false, -- true while selectedFilter is being driven by a circuit signal
 	selectedMode = "input", -- input or output
 	lastSelectedPlayer = "",
 	selectedPlayer = "",
@@ -79,28 +80,57 @@ function MI:copySettings(obj)
     end
 end
 
+-- Read the strongest item signal from the connected circuit network (red+green combined),
+-- mirroring vanilla filter-inserter behaviour. Returns nil if unwired or no item signal is
+-- present, in which case the manually/GUI-selected filter is left untouched.
+function MI:readCircuitFilter()
+	if self.ent == nil or self.ent.valid == false then return nil end
+
+	local best, bestCount = nil, 0
+	for _, wireID in pairs({defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green}) do
+		local network = self.ent.get_circuit_network(wireID)
+		if network ~= nil and network.signals ~= nil then
+			for _, entry in pairs(network.signals) do
+				-- SignalID omits "type" for items (it defaults to "item" there)
+				local signalType = entry.signal.type or "item"
+				if signalType == "item" and entry.count > bestCount then
+					best, bestCount = entry.signal.name, entry.count
+				end
+			end
+		end
+	end
+
+	return best
+end
+
 -- Update --
 function MI:update()
 	-- Set the lastUpdate variable --
 	self.lastUpdate = game.tick
-	
+
 	-- Check the Validity --
 	if valid(self) == false then
 		self:remove()
 		return
     end
 
+	-- Circuit network override: if wired and an item signal is present, use it as the filter --
+	local circuitFilter = self:readCircuitFilter()
+	if circuitFilter ~= nil then
+		self.selectedFilter = circuitFilter
+		self.circuitControlled = true
+	else
+		self.circuitControlled = false
+	end
+
     -- Try to find a Network Access Point if needed --
-	if valid(self.networkAccessPoint) == false or self.dataNetwork ~= self.networkAccessPoint.dataNetwork then
-		self.networkAccessPoint = self.dataNetwork:getCloserNAP(self)
+	local _, changed = CN.updateAccessPoint(self)
+	if changed == true and CN.legacy() then
 		self.selectedInv = nil
-		if self.networkAccessPoint ~= nil then
-			self.networkAccessPoint.objTable[self.ent.unit_number] = self
-		end
 	end
 
 	-- Set Active or Not --
-	if self.networkAccessPoint ~= nil and EI.energy(self.networkAccessPoint) > 0 then
+	if CN.isPowered(self.networkAccessPoint) then
 		self:setActive(true)
 	else
 		self:setActive(false)
@@ -207,9 +237,9 @@ function MI:getTooltipInfos(GUITable, mainFrame, justCreated)
 				end
 
 				if item then
-					invs[k+1] = {"", "[img=item/"..item.."] ", prototypes.item[item].localised_name, " - ", deepStorage.ID}
+					invs[i] = {"", "[img=item/"..item.."] ", prototypes.item[item].localised_name, " - ", deepStorage.ID}
 				else
-					invs[k+1] = {"", "", {"gui-description.Empty"}, " - ", deepStorage.ID}
+					invs[i] = {"", "", {"gui-description.Empty"}, " - ", deepStorage.ID}
 				end
 
 				if self.selectedInv and type(self.selectedInv) == "table" and self.selectedInv.entID == deepStorage.entID then
@@ -250,6 +280,11 @@ function MI:getTooltipInfos(GUITable, mainFrame, justCreated)
 	-- Create the Filter Label --
 	local filterName = self.selectedFilter ~= nil and Util.getLocItemName(self.selectedFilter) or {"gui-description.None"}
 	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.MIFIFilter", filterName}, _mfOrange)
+
+	-- Show whether the Filter is currently being driven by a Circuit Signal --
+	if self.circuitControlled == true then
+		GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.MIFICircuitControlled"}, _mfOrange, {"gui-description.MIFICircuitControlledTT"})
+	end
 
 	-- Update the Filter --
 	if self.selectedFilter ~= nil then
@@ -320,41 +355,94 @@ function MI:setActive(set)
     end
 end
 
+-- Return how many Items of one name/quality a targeted storage (DSR or INV) can take --
+local function storageAcceptable(target, name, quality, count)
+	if target.availableSpace ~= nil then
+		-- Deep Storage --
+		local space = target:availableSpace()
+		if space <= 0 or target:canAccept(name, math.min(count, space), quality) == false then return 0 end
+		return math.min(count, space)
+	end
+	-- Internal Inventory --
+	return math.max(0, math.min(count, target:remCap()))
+end
+
 -- Update the Inventory --
 function MI:updateInventory()
-    -- Get the Internal Inventory
-    local inv = self.ent.get_inventory(defines.inventory.chest)
-    -- Get the targeted Inventory --
-    local dataInv = self.selectedInv
-    -- Check the Data Inventory --
-    if valid(dataInv) == false then return end
+	-- Get the Internal Inventory
+	local inv = self.ent.get_inventory(defines.inventory.chest)
+	-- Get the Network as seen by this Matter Interactor --
+	local net = CN.view(self)
+	if net == nil then return end
+	-- Get the targeted Inventory --
+	local dataInv = self.selectedInv
+	if valid(dataInv) == false then dataInv = nil end
+	if CN.legacy() then
+		-- Legacy wireless: a target Inventory is required, as before --
+		if dataInv == nil then return end
+	elseif dataInv ~= nil and CN.isCoupled(self.networkAccessPoint) == false then
+		-- Cable network: a specific pool Inventory is only reachable through a coupled
+		-- Access Point; otherwise fall back to the local network storage --
+		dataInv = nil
+	end
 
-    -- Input mode --
-    if self.selectedMode == "input" then
-        -- Itinerate the Inventory --
-		for item, count in pairs(inv.get_contents()) do
-            -- Add Items to the Data Inventory --
-            local amountAdded = dataInv:addItem(item, count)
-            -- Remove Items from the local Inventory --
-            if amountAdded > 0 then
-                inv.remove({name=item, count=amountAdded})
-            end
+	-- Input mode --
+	if self.selectedMode == "input" then
+		-- Itinerate the Inventory --
+		for _, entry in pairs(IS.inventoryEntries(inv)) do
+			local count = math.min(entry.count, net:itemBudget())
+			if count <= 0 then break end
+			-- Check how much can be stored before touching the chest --
+			if dataInv ~= nil then
+				count = storageAcceptable(dataInv, entry.name, entry.quality, count)
+			elseif net:canAcceptItem(entry.name, count, entry.quality) == false then
+				count = 0
+			end
+			if count > 0 then
+				local removed, spoil = IS.takeFromInventory(inv, entry.name, entry.quality, count)
+				local added = 0
+				if removed > 0 then
+					if dataInv ~= nil then
+						added = dataInv:addItem(entry.name, removed, entry.quality, spoil)
+						net:spendItems(added)
+						CN.addTransfer(self, added)
+					else
+						added = net:addItems(entry.name, removed, entry.quality, spoil)
+					end
+				end
+				-- Give back what didn't fit --
+				if removed > added then
+					inv.insert(IS.stackDef(entry.name, removed - added, entry.quality, spoil))
+				end
+			end
 		end
-		
-    -- Output mode --
-    elseif self.selectedMode == "output" then
-        -- Return if the Filter is nil --
-        if self.selectedFilter == nil then return end
-        -- Get Items count from the Data Inventory --
-        local returnedItems = dataInv:hasItem(self.selectedFilter)
-        -- Return if there are no Items --
-        if returnedItems <= 0 then return end
-        -- Insert requested Item inside the local Inventory --
-		if returnedItems > 1000000 then returnedItems = 1000000 end
-        local addedItems = inv.insert({name=self.selectedFilter, count=returnedItems})
-        -- Remove Item from the Data Inventory --
-	    dataInv:getItem(self.selectedFilter, addedItems)
-    end
+
+	-- Output mode --
+	elseif self.selectedMode == "output" then
+		-- Return if the Filter is nil --
+		if self.selectedFilter == nil then return end
+		local source = dataInv or net
+		-- Only take what the chest can actually hold and the bandwidth allows --
+		local count = math.min(source:hasItem(self.selectedFilter), inv.get_insertable_count({name=self.selectedFilter, quality=IS.defaultQuality}), net:itemBudget(), 1000000)
+		if count <= 0 then return end
+		local removed, spoil = source:getItem(self.selectedFilter, count)
+		if removed <= 0 then return end
+		if dataInv ~= nil then
+			net:spendItems(removed)
+			CN.addTransfer(self, removed)
+		end
+		-- Insert requested Item inside the local Inventory --
+		local inserted = inv.insert(IS.stackDef(self.selectedFilter, removed, nil, spoil))
+		-- Give back what didn't fit --
+		if inserted < removed then
+			if dataInv ~= nil then
+				dataInv:addItem(self.selectedFilter, removed - inserted, nil, spoil)
+				CN.addTransfer(self, -(removed - inserted))
+			else
+				net:returnItems(self.selectedFilter, removed - inserted, nil, spoil)
+			end
+		end
+	end
 
 end
 

@@ -10,6 +10,8 @@ DN = {
 	DTKTable = nil,
 	DSRTable = nil,
 	networkAccessPointTable = nil,
+	DSRIndex = nil, -- [itemName] = {[unit_number] = DSR}, Deep Storages filtering/holding that Item
+	DSRIndexDirty = true,
 	playerIndex = 0,
 	updateTick = 220,
 	lastUpdate = 0
@@ -67,6 +69,43 @@ function DN:update()
 		end
 	end
 
+	-- Rebuild the Deep Storage Index from time to time, in case something was missed --
+	self.DSRIndexDirty = true
+
+	-- Let spoilable Items spoil --
+	self:updateSpoilage()
+
+end
+
+-- Return all Deep Storages that filter or hold the given Item (rebuilt lazily) --
+function DN:getDSRs(item)
+	if self.DSRIndexDirty ~= false or self.DSRIndex == nil then
+		self.DSRIndex = {}
+		for unit, dsr in pairs(self.DSRTable) do
+			for _, name in pairs({dsr.filter, dsr.inventoryItem}) do
+				self.DSRIndex[name] = self.DSRIndex[name] or {}
+				self.DSRIndex[name][unit] = dsr
+			end
+		end
+		self.DSRIndexDirty = false
+	end
+	return self.DSRIndex[item] or {}
+end
+
+-- Turn fully spoiled Items into their spoil result --
+function DN:updateSpoilage()
+	if self.invObj ~= nil then
+		self.invObj:updateSpoilage()
+	end
+	for _, dsr in pairs(self.DSRTable) do
+		local spoiledList = dsr:takeSpoiled()
+		if spoiledList ~= nil then
+			self.DSRIndexDirty = true
+			for _, spoiled in pairs(spoiledList) do
+				self:addItems(spoiled.name, spoiled.count, spoiled.quality, 0)
+			end
+		end
+	end
 end
 
 -- Create a Data Network Frame --
@@ -104,8 +143,16 @@ function DN.addDataNetworkFrame(GUITable, mainFrame, obj, justCreated)
 		GAPI.addLabel(GUITable, "", frame, {"", {"gui-description.DNSelectDataNetwork"}, ":"}, nil, {"gui-description.DNSelectDataNetworkLabelTT"}, false, nil, _mfLabelType.yellowTitle)
 
 		-- Create the Select Network Drop Down --
-		if table_size(networks) > 0 then
+		-- (cable mode: the network of a device is decided by its cable and Access Point) --
+		if table_size(networks) > 0 and (CN.legacy() or CN.nodeKind(obj.ent.name) == "ap") then
 			GAPI.addDropDown(GUITable, "D.N.Select", frame, networks, selected, true, "", {ID=obj.ent.unit_number})
+		end
+
+		-- Create the Channel Priority Drop Down (cable mode, devices only) --
+		if CN.legacy() == false and CN.nodeKind(obj.ent.name) ~= nil and CN.nodeKind(obj.ent.name) ~= "ap" then
+			GAPI.addLabel(GUITable, "", frame, {"", {"gui-description.MFNetPriority"}, ":"}, nil, {"gui-description.MFNetPriorityTT"}, false, nil, _mfLabelType.yellowTitle)
+			local priority = CN.data().priority[obj.ent.unit_number] or CN.priority.normal
+			GAPI.addDropDown(GUITable, "D.N.Priority", frame, {{"gui-description.MFNetPriorityLow"}, {"gui-description.MFNetPriorityNormal"}, {"gui-description.MFNetPriorityHigh"}}, priority, false, "", {ID=obj.ent.unit_number})
 		end
 
 		-- Create the Information Flow --
@@ -118,6 +165,16 @@ function DN.addDataNetworkFrame(GUITable, mainFrame, obj, justCreated)
 
 	-- Clear the Table --
 	infoTable.clear()
+
+	-- Add the cable network status of a device --
+	if CN.legacy() == false and CN.nodeKind(obj.ent.name) ~= nil and CN.nodeKind(obj.ent.name) ~= "ap" then
+		local state = CN.state(obj)
+		local color = (state ~= nil and state.online == true) and _mfGreen or _mfRed
+		GAPI.addLabel(GUITable, "", infoTable, CN.deviceText(obj.ent.unit_number), color)
+		if valid(obj.networkAccessPoint) == true and CN.isCoupled(obj.networkAccessPoint) == false then
+			GAPI.addLabel(GUITable, "", infoTable, {"gui-description.MFNetLocalOnly"}, _mfYellow, {"gui-description.MFNetNotCoupledTT"})
+		end
+	end
 
 	-- Add the Connected Statue --
 	if valid(obj.networkAccessPoint) == false then
@@ -147,7 +204,15 @@ function DN:getTooltipInfos(GUITable, infoTable, obj)
 	GAPI.addLabel(GUITable, "", infoTable, {"gui-description.DNTotalConsumption", Util.toRNumber(obj.networkAccessPoint.totalConsumption)}, _mfOrange, {"gui-description.DNTotalConsumptionTT"})
 
 	-- Create the own Consumtion Label --
-	GAPI.addLabel(GUITable, "", infoTable, {"gui-description.DNSelfConsumption", obj.consumption}, _mfOrange, {"gui-description.DNSelfConsumptionTT"})
+	if CN.legacy() == false and _mfNetworkConfig.pocket.devices[obj.ent.name] ~= nil then
+		-- Cable mode: pocket upkeep + transfers instead of a fixed consumption --
+		GAPI.addLabel(GUITable, "", infoTable, {"gui-description.DNPocketConsumption"}, _mfOrange, {"gui-description.MFNetPocketCostTT"})
+	elseif CN.legacy() == false and obj.apType ~= nil then
+		-- Cable mode: an Access Point pays its base cost (channels and couplings: see Information) --
+		GAPI.addLabel(GUITable, "", infoTable, {"gui-description.DNSelfConsumption", obj:apType().quatronBase}, _mfOrange, {"gui-description.DNSelfConsumptionTT"})
+	else
+		GAPI.addLabel(GUITable, "", infoTable, {"gui-description.DNSelfConsumption", obj.consumption}, _mfOrange, {"gui-description.DNSelfConsumptionTT"})
+	end
 
 	-- Create the Out Of Power Label --
 	if EI.energy(obj.networkAccessPoint) <= 0 then
@@ -170,7 +235,8 @@ function DN:getCloserNAP(obj)
 	local closerNAPDistance = nil
 	for _, nap in pairs(storage.networkAccessPointTable) do
 		-- Check the Network Access Point --
-		if nap.ent ~= nil and nap.ent.valid == true and obj.ent.surface == nap.ent.surface then
+		-- Mini Access Points only exist for the cable network, they have no wireless range --
+		if nap.ent ~= nil and nap.ent.valid == true and nap.isMini ~= true and nap.isHub ~= true and obj.ent.surface == nap.ent.surface then
 			-- Check the distance --
 			local distance = Util.distanceByTiles(obj.ent.position, nap.ent.position)
 			if closerNAP == nil or closerNAPDistance == nil or distance < closerNAPDistance then
@@ -188,15 +254,27 @@ function DN:getCloserNAP(obj)
 	end
 end
 
+-- Bandwidth interface shared with the cable network view (CN.view) --
+-- The Data Network itself is never bandwidth limited: used directly in legacy wireless mode --
+function DN:itemBudget() return math.huge end
+function DN:fluidBudget() return math.huge end
+function DN:spendItems(count) end
+function DN:spendFluid(amount) end
+
+-- Put Items back that were taken but couldn't be used (never bandwidth limited) --
+function DN:returnItems(item, amount, quality, spoilPercent)
+	return self:addItems(item, amount, quality, spoilPercent)
+end
+
 -- Return how many Items the Data Network has --
-function DN:hasItem(item)
+function DN:hasItem(item, quality)
 	local amount = 0
 	-- Check the Deep Storages --
-	for _, deepStorage in pairs(self.DSRTable) do
-		amount = amount + deepStorage:hasItem(item)
+	for _, deepStorage in pairs(self:getDSRs(item)) do
+		amount = amount + deepStorage:hasItem(item, quality)
 	end
 	-- Check the Amount --
-	amount = amount + self.invObj:hasItem(item)
+	amount = amount + self.invObj:hasItem(item, quality)
 	-- Return the Amount --
 	return amount
 end
@@ -213,19 +291,30 @@ function DN:hasFluid(fluid)
 end
 
 -- Get Items from the Data Network --
-function DN:getItem(item, amount)
+-- Return the amount removed and the (count-weighted) spoil percent of the removed Items --
+function DN:getItem(item, amount, quality)
 	-- Set the Amount of Item to retrieve left --
 	local amountLeft = amount
+	local spoilSum = 0
 	-- Check the Deep Storages --
-	for _, deepStorage in pairs(self.DSRTable) do
-		local amountGot = deepStorage:getItem(item, amountLeft)
-		amountLeft = amountLeft - amountGot
-		if amountLeft <= 0 then return amount end
+	for _, deepStorage in pairs(self:getDSRs(item)) do
+		local amountGot, spoil = deepStorage:getItem(item, amountLeft, quality)
+		if amountGot > 0 then
+			amountLeft = amountLeft - amountGot
+			spoilSum = spoilSum + amountGot * (spoil or 0)
+			self.DSRIndexDirty = self.DSRIndexDirty or deepStorage.inventoryItem == nil
+		end
+		if amountLeft <= 0 then break end
 	end
 	-- Check the Data Center --
-	amountLeft = amountLeft - self.invObj:getItem(item, amountLeft)
+	if amountLeft > 0 then
+		local amountGot, spoil = self.invObj:getItem(item, amountLeft, quality)
+		amountLeft = amountLeft - amountGot
+		spoilSum = spoilSum + amountGot * (spoil or 0)
+	end
 	-- Return the amount removed --
-	return amount - amountLeft
+	local removed = amount - amountLeft
+	return removed, removed > 0 and spoilSum / removed or 0
 end
 
 -- Get Fluid form the Data Network --
@@ -243,10 +332,14 @@ function DN:getFluid(fluid, amount)
 end
 
 -- Check if the Data Network can accept a Item --
-function DN:canAcceptItem(item, amount)
+function DN:canAcceptItem(item, amount, quality)
 	-- Check the Deep Storages --
-	for _, deepStorage in pairs(self.DSRTable) do
-		if deepStorage:canAccept(item, amount) then
+	for _, deepStorage in pairs(self:getDSRs(item)) do
+		-- canAccept rejects outright if the full amount doesn't fit - check against
+		-- availableSpace instead so a storage that's merely low on room (not full) still
+		-- counts as acceptable; addItems() itself already caps to what actually fits.
+		local availableSpace = deepStorage:availableSpace()
+		if availableSpace > 0 and deepStorage:canAccept(item, math.min(amount, availableSpace), quality) then
 			return true
 		end
 	end
@@ -259,7 +352,11 @@ end
 function DN:canAcceptFluid(fluid, amount)
 	-- Check the Deep Tanks --
 	for _, deepTank in pairs(self.DTKTable) do
-		if deepTank:canAccept({name=fluid, amount=amount}) then
+		-- Same reasoning as canAcceptItem: don't reject just because the full batch
+		-- doesn't fit, only because there's no room at all.
+		local availableSpace = deepTank:availableSpace()
+		local accepted = availableSpace > 0 and deepTank:canAccept({name=fluid, amount=math.min(amount, availableSpace)})
+		if accepted then
 			return true
 		end
 	end
@@ -267,20 +364,21 @@ function DN:canAcceptFluid(fluid, amount)
 end
 
 -- Send Items to the Data Network --
-function DN:addItems(item, amount)
+function DN:addItems(item, amount, quality, spoilPercent)
 	-- Set the Amount of Item to send left --
 	local amountLeft = amount
 	-- Try to send the Items to a Deep Storage --
-	for _, deepStorage in pairs(self.DSRTable) do
+	for _, deepStorage in pairs(self:getDSRs(item)) do
 		local availableSpace = deepStorage:availableSpace()
-		if availableSpace > 0 and deepStorage:canAccept(item, availableSpace) then
-			local inserted = deepStorage:addItem(item, math.min(availableSpace, amountLeft))
-			amountLeft = amount - inserted
+		if availableSpace > 0 and deepStorage:canAccept(item, availableSpace, quality) then
+			local inserted = deepStorage:addItem(item, math.min(availableSpace, amountLeft), quality, spoilPercent)
+			amountLeft = amountLeft - inserted
+			if amountLeft <= 0 then break end
 		end
 	end
 	-- Check the Data Center --
 	if amountLeft > 0 then
-		amountLeft = amountLeft - self.invObj:addItem(item, amountLeft)
+		amountLeft = amountLeft - self.invObj:addItem(item, amountLeft, quality, spoilPercent)
 	end
 	-- Return the amount added --
 	return amount - amountLeft
@@ -292,9 +390,15 @@ function DN:addFluid(fluid, amount, temperature)
 	local amountLeft = amount
 	-- Check the Deep Tanks --
 	for _, deepTank in pairs(self.DTKTable) do
-		local amountSend = deepTank:addFluid({name=fluid, amount=amountLeft, temperature=temperature})
-		amountLeft = amountLeft - amountSend
-		if amountLeft <= 0 then return amount end
+		-- Clamp to availableSpace before handing off - DTK:addFluid()'s own canAccept()
+		-- check is all-or-nothing on the amount it's given, so an unclamped full batch
+		-- would get rejected outright even when the tank has some (but not enough) room.
+		local availableSpace = deepTank:availableSpace()
+		if availableSpace > 0 then
+			local amountSend = deepTank:addFluid({name=fluid, amount=math.min(amountLeft, availableSpace), temperature=temperature})
+			amountLeft = amountLeft - amountSend
+			if amountLeft <= 0 then return amount end
+		end
 	end
 	-- Return the amount added --
 	return amount - amountLeft
@@ -302,6 +406,16 @@ end
 
 -- Called if the Player interacted with the GUI --
 function DN.interaction(event, MFPlayer)
+
+	-- Select the Channel Priority --
+	if string.match(event.element.name, "D.N.Priority") then
+		local unit = event.element.tags.ID
+		if unit == nil then return end
+		local d = CN.data()
+		d.priority[unit] = event.element.selected_index
+		if d.nodes[unit] ~= nil then CN.markDirty(d.nodes[unit].s) end
+		return
+	end
 
 	-- Select Network --
 	if string.match(event.element.name, "D.N.Select") then

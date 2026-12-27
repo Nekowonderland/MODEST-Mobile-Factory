@@ -89,7 +89,15 @@ function DTK:update()
 		self:remove()
 		return
 	end
-	
+
+	-- Repair a NaN temperature from an already-corrupted save (NaN ~= NaN is the only
+	-- reliable isnan check in Lua) - left uncaught this crashes every insert_fluid()/
+	-- fluidbox write that reads inventoryTemperature, repeatedly, for any entity pulling
+	-- from this tank.
+	if self.inventoryTemperature ~= self.inventoryTemperature then
+		self.inventoryTemperature = 15
+	end
+
 	-- Display the Item Icon --
 	if self.inventoryFluid == nil and self.filter == nil then return end
 	local sprite = "fluid/" .. (self.inventoryFluid or self.filter)
@@ -143,6 +151,10 @@ function DTK:getTooltipInfos(GUITable, mainFrame, justCreated)
 		textfield.style.bottom_margin = 5
 		textfield.style.width = 120
 
+		-- Create the Empty Tank Button --
+		local emptyButton = GAPI.addSimpleButton(GUITable, "D.T.Empty", settingsFrame, {"gui-description.DTKEmptyButton"}, {"gui-description.DTKEmptyButtonTT"}, false, {ID=self.ent.unit_number})
+		emptyButton.style.width = 120
+
 	end
 
 	-- Get the Table --
@@ -185,12 +197,19 @@ function DTK:hasFluid(name)
 end
 
 -- Return if the Fluid can be accepted --
+-- Note: this only checks whether there's ANY room, not whether the full requested
+-- amount fits. addFluid() below already caps to whatever space is actually available,
+-- so rejecting here just because the full amount wouldn't fit used to permanently
+-- deadlock a tank the moment it had less free space than a single incoming batch.
+-- A tank with no filter set (never manually configured by the player) behaves like a
+-- vanilla storage tank: it accepts whatever fluid arrives first. Without this, an
+-- unconfigured Deep Tank was a dead end for fluids - unlike items, which always have
+-- the generic Internal Inventory as a fallback - so any recipe output fluid without a
+-- pre-filtered tank would back up in the machine's output fluidbox forever.
 function DTK:canAccept(fluid)
-	if self.filter == nil then return false end
 	if self.filter ~= nil and self.filter ~= fluid.name then return false end
     if self.inventoryFluid ~= nil and self.inventoryFluid ~= fluid.name then return false end
 	if self.inventoryCount >= (self.max or _dtMaxFluid) then return false end
-	if fluid.amount ~= nil and fluid.amount > (self.max or _dtMaxFluid) - self.inventoryCount then return false end
 	return true
 end
 
@@ -205,8 +224,14 @@ function DTK:addFluid(fluid)
         self.inventoryFluid = fluid.name
         local maxAdded = (self.max or _dtMaxFluid) - self.inventoryCount
         local added = math.min(fluid.amount, maxAdded)
-		self.inventoryTemperature = (self.inventoryTemperature * self.inventoryCount + added * (fluid.temperature or 15)) / (self.inventoryCount + added)
-		self.inventoryCount = self.inventoryCount + added
+        -- added can be 0 (e.g. a caller offering a fluid.amount of 0) even though canAccept
+        -- passed - guard the weighted-average so we never divide 0/0 into NaN. Once NaN gets
+        -- into inventoryTemperature it poisons every future average forever (NaN propagates
+        -- through arithmetic) and crashes any insert_fluid()/fluidbox write that reads it.
+        if added > 0 then
+            self.inventoryTemperature = (self.inventoryTemperature * self.inventoryCount + added * (fluid.temperature or 15)) / (self.inventoryCount + added)
+            self.inventoryCount = self.inventoryCount + added
+        end
 		return added
 	end
 	return 0
@@ -252,6 +277,16 @@ end
 
 -- Called if the Player interacted with the GUI --
 function DTK.interaction(event)
+	-- If this is the Empty Tank button --
+	if string.match(event.element.name, "D.T.Empty") then
+		local id = event.element.tags.ID
+		if storage.deepTankTable[id] == nil then return end
+		storage.deepTankTable[id].inventoryFluid = nil
+		storage.deepTankTable[id].inventoryCount = 0
+		storage.deepTankTable[id].inventoryTemperature = 15
+		GUI.updateAllGUIs(true)
+		return
+	end
 	-- If this is a Filter --
 	if string.match(event.element.name, "D.T.Filter") then
 		-- Get the Deep Tank ID --

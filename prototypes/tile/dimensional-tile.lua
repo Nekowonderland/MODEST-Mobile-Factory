@@ -9,7 +9,7 @@ dtE.minable = {
 }
 dtE.variants.material_background =
 {
-    picture = "__Mobile_Factory_Graphics__/graphics/entity/DimensionalTileE.png",
+    picture = "__Mobile_Factory__/graphics/entity/DimensionalTileE.png",
     count = 8,
     scale = 0.5
 }
@@ -19,7 +19,7 @@ data:extend{dtE}
 local dtI = {}
 dtI.type = "item"
 dtI.name = "DimensionalTile"
-dtI.icon = "__Mobile_Factory_Graphics__/graphics/icons/DimensionalTileI.png"
+dtI.icon = "__Mobile_Factory__/graphics/icons/DimensionalTileI.png"
 dtI.icon_size = 128
 dtI.subgroup = "Tiles"
 dtI.order = "c"
@@ -44,5 +44,8 @@ dtR.ingredients =
     {
 		{type="item", name="DimensionalOre", amount=8}
     }
+if settings.startup["MF-tile-planet-resources"].value == true then
+	table.insert(dtR.ingredients, {type="item", name="iron-ore", amount=2})
+end
 dtR.results = {{type="item", name="DimensionalTile", amount=1}}
 data:extend{dtR}

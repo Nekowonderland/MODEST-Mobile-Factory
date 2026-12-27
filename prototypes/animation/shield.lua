@@ -3,10 +3,10 @@
 local shFX = {}
 shFX.name = "mfShield"
 shFX.type = "animation"
-shFX.filename = "__Mobile_Factory_Graphics__/graphics/effects/shield.png"
+shFX.filename = "__Mobile_Factory__/graphics/effects/shield.png"
 shFX.size = 556
 shFX.animation_speed = 1
 shFX.frame_count = 1
 shFX.tint = {r=1, g=1, b=1, a=0.1}
-shFX.flags = {"terrain"}
+-- shFX.flags: "terrain" entfernt – verursacht in F2 schwarzen Hintergrund
 data:extend{shFX}

@@ -8,7 +8,7 @@ INV = {
 	networkController = nil,
 	usedCapacity = 0,
 	maxCapacity = _mfBaseMaxItems,
-	inventory = nil -- [name]{count}
+	items = nil -- [name][quality] = {count=n, expiry=tick or nil}, see scripts/network/item-store.lua
 }
 
 -- Constructor --
@@ -19,7 +19,7 @@ function INV:new(name)
 	setmetatable(t, mt)
 	mt.__index = INV
 	t.name = name
-	t.inventory = {}
+	t.items = {}
 	return t
 end
 
@@ -36,14 +36,36 @@ function INV:valid()
 	return true
 end
 
+-- Convert the old flat [name] = count table (before quality/spoil support) --
+-- Called lazily from every accessor instead of from rebuild(): on_load must not write to storage --
+function INV:migrate()
+	if self.items == nil then self.items = {} end
+	if self.inventory == nil then return end
+	for name, count in pairs(self.inventory) do
+		if count > 0 then
+			self.items[name] = self.items[name] or {}
+			local entry = self.items[name][IS.defaultQuality]
+			if entry == nil then
+				self.items[name][IS.defaultQuality] = {count=count}
+			else
+				entry.count = entry.count + count
+			end
+		end
+	end
+	self.inventory = nil
+end
+
 -- Rescan Inventory --
 function INV:rescan()
+	self:migrate()
 	-- Get the max Capacity --
 	self.maxCapacity = _mfBaseMaxItems + (_mfDataStorageCapacity*self.dataNetwork:dataStoragesCount())
 	-- Get the used Capacity --
 	self.usedCapacity = 0
-	for _, count in pairs(self.inventory) do
-		self.usedCapacity = self.usedCapacity + count
+	for _, qualities in pairs(self.items) do
+		for _, entry in pairs(qualities) do
+			self.usedCapacity = self.usedCapacity + entry.count
+		end
 	end
 end
 
@@ -53,8 +75,26 @@ function INV:remCap()
 end
 
 -- Return the number of requested Item --
-function INV:hasItem(item)
-	return self.inventory[item] or 0
+function INV:hasItem(item, quality)
+	self:migrate()
+	local qualities = self.items[item]
+	if qualities == nil then return 0 end
+	local entry = qualities[IS.quality(quality)]
+	return entry and entry.count or 0
+end
+
+-- Return a flat list of all stored entries: {name=, quality=, count=} --
+function INV:contents()
+	self:migrate()
+	local list = {}
+	for name, qualities in pairs(self.items) do
+		for quality, entry in pairs(qualities) do
+			if entry.count > 0 then
+				table.insert(list, {name=name, quality=quality, count=entry.count})
+			end
+		end
+	end
+	return list
 end
 
 -- Return if the Item can be accepted --
@@ -67,57 +107,102 @@ function INV:canAccept(number)
 end
 
 -- Request to add an Item and return the amount added --
-function INV:addItem(item, amount)
+function INV:addItem(item, amount, quality, spoilPercent)
+	self:migrate()
 
 	-- Check if the Item can be accepted --
 	if self:canAccept() == false then return 0 end
 
 	-- Calcule the amount of items that can be inserted --
 	local capableAmount = math.min(amount, self:remCap())
-	
+
 	-- Check if the amount is > 0 --
 	if capableAmount > 0 then
-		-- Insert the Item --
-		if self.inventory[item] ~= nil then
-			self.inventory[item] = self.inventory[item] + capableAmount
+		quality = IS.quality(quality)
+		self.items[item] = self.items[item] or {}
+		local entry = self.items[item][quality]
+		local expiry = IS.expiryFromPercent(item, quality, spoilPercent)
+		if entry == nil then
+			self.items[item][quality] = {count=capableAmount, expiry=expiry}
 		else
-			self.inventory[item] = capableAmount
+			entry.expiry = IS.blendExpiry(entry.expiry, entry.count, expiry, capableAmount)
+			entry.count = entry.count + capableAmount
 		end
 		-- Set the new Capacity --
 		self.usedCapacity = self.usedCapacity + capableAmount
 	end
-	
+
 	-- Return the amount inserted --
 	return capableAmount
-	
+
 end
 
--- Request to remove an Item and return the amount removed --
-function INV:getItem(item, amount)
-	
+-- Request to remove an Item and return the amount removed and its spoil percent --
+function INV:getItem(item, amount, quality)
+	self:migrate()
+	quality = IS.quality(quality)
+
 	-- Check if the Item is inside the Inventory --
-	if self.inventory[item] ~= nil then
-	
-		-- Calcule the amount removed --
-		local itemAmount = math.min(amount, self.inventory[item])
-		
-		-- Remove the Item amount --
-		self.inventory[item] = self.inventory[item] - itemAmount
-		
-		-- Remove the Item if it doesn't exist anymore inside the Inventory --
-		if self.inventory[item] <= 0 then
-			self.inventory[item] = nil
-		end
-		
-		-- Set the new Capacity --
-		self.usedCapacity = self.usedCapacity - itemAmount
-		
-		-- Return the amount removed --
-		return itemAmount
+	local qualities = self.items[item]
+	local entry = qualities and qualities[quality]
+	if entry == nil then return 0, 0 end
+
+	-- Calcule the amount removed --
+	local itemAmount = math.min(amount, entry.count)
+	local spoilPercent = IS.percentFromExpiry(item, quality, entry.expiry)
+
+	-- Remove the Item amount --
+	entry.count = entry.count - itemAmount
+
+	-- Remove the Item if it doesn't exist anymore inside the Inventory --
+	if entry.count <= 0 then
+		qualities[quality] = nil
+		if next(qualities) == nil then self.items[item] = nil end
 	end
-	
-	return 0
-	
+
+	-- Set the new Capacity --
+	self.usedCapacity = self.usedCapacity - itemAmount
+
+	-- Return the amount removed --
+	return itemAmount, spoilPercent
+
+end
+
+-- Turn every fully spoiled entry into its spoil result (1:1, so the capacity stays the same) --
+function INV:updateSpoilage()
+	self:migrate()
+	local spoiled = {}
+	for name, qualities in pairs(self.items) do
+		for quality, entry in pairs(qualities) do
+			if IS.isExpired(entry.expiry) then
+				table.insert(spoiled, {name=name, quality=quality, count=entry.count})
+			end
+		end
+	end
+	for _, s in pairs(spoiled) do
+		local removed = self:getItem(s.name, s.count, s.quality)
+		local result = IS.spoilResult(s.name)
+		if result ~= nil and removed > 0 then
+			self:addItem(result, removed, s.quality, 0)
+		end
+	end
+end
+
+-- Remove all Items whose prototype doesn't exist anymore --
+function INV:validate()
+	self:migrate()
+	for name, qualities in pairs(self.items) do
+		if prototypes.item[name] == nil then
+			self.items[name] = nil
+		else
+			for quality, _ in pairs(qualities) do
+				if prototypes.quality[quality] == nil then
+					qualities[quality] = nil
+				end
+			end
+			if next(qualities) == nil then self.items[name] = nil end
+		end
+	end
 end
 
 -- Get the Tooltip --
@@ -138,21 +223,21 @@ function INV:getTooltipInfos(GUIObj, gui)
 	local table = GUIObj:addTable("", frame, 5)
 
 	-- Look for all Items --
-	for name, count in pairs(self.inventory) do
+	for _, entry in pairs(self:contents()) do
 		-- Create the Button --
-		Util.itemToFrame(name, count, GUIObj, table)
+		Util.itemToFrame(entry.name, entry.count, GUIObj, table)
 	end
 
 end
 
 -- Return the Inventory Frame --
 function INV:getFrame(guiElement)
-	
+
 	-- Create the Inventory List Flow --
 	local invList = guiElement.add{type="flow", direction="vertical"}
 	-- Create the list --
-	for item, count in pairs(self.inventory) do
-		Util.itemToFrame(item, count, invList)
+	for _, entry in pairs(self:contents()) do
+		Util.itemToFrame(entry.name, entry.count, invList)
 	end
-	
+
 end
