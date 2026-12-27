@@ -111,3 +111,5 @@ require("prototypes/network/quality-card.lua")
 -- (both need every planet of every mod) --
 require("prototypes/tile/planet-tiles.lua")
 require("prototypes/technology/pocket-fold.lua")
+-- Sand of other mods as an alternative to mfSand --
+require("prototypes/compat/sand.lua")

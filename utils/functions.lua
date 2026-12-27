@@ -506,6 +506,20 @@ function canUse(MFPlayer, obj)
 	return false
 end
 
+-- Enable the sand variants (prototypes/compat/sand.lua) of all Recipes that are already researched --
+function enableSandRecipes()
+	for _, force in pairs(game.forces) do
+		for _, base in pairs({"LiquidQuatron3", "mfSilicon"}) do
+			if force.recipes[base] ~= nil and force.recipes[base].enabled == true then
+				for _, sandName in pairs({"angels-solid-sand", "sand", "kr-sand"}) do
+					local variant = force.recipes[base .. "-" .. sandName]
+					if variant ~= nil then variant.enabled = true end
+				end
+			end
+		end
+	end
+end
+
 -- Check if we have necessary Tiles --
 function checkNeededTiles()
 	local tilesToCheck = {

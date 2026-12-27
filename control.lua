@@ -109,6 +109,7 @@ function onInit()
 	-- validateSyncAreaTile()
 	-- Ensure All Needed Tiles are Present --
 	checkNeededTiles()
+	enableSandRecipes()
 	createProductsList()
 	-- Dimensional Ore/Fluid on existing planet surfaces (new chunks only) --
 	addDimensionalResourcesToPlanets()
