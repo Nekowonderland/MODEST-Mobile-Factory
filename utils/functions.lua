@@ -17,6 +17,8 @@ function createTableList()
 	addObject{tableName="matterInteractorTable", tag="MI", objName="MatterInteractor"}
 	addObject{tableName="fluidInteractorTable", tag="FI", objName="FluidInteractor"}
 	addObject{tableName="dataAssemblerTable", tag="DA", objName="DataAssembler"}
+	-- Same class and table (updated with the Data Assemblers, see scripts/objects/process-line.lua) --
+	addObject{tableName="dataAssemblerTable", tag="DA", objName="MFProcessLine", noUpsys=true}
 	addObject{tableName="networkExplorerTable", tag="NE", objName="NetworkExplorer"}
 	addObject{tableName="dataStorageTable", tag="DS", objName="DataStorage", canInCC=true}
 	addObject{tableName="jumpChargerTable", tag="JC", objName="JumpCharger", canInCC=true}

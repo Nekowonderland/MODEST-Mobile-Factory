@@ -78,8 +78,12 @@ _mfNetworkConfig.maxBandwidthFactor = 3
 -- Runtime map settings multiply upkeep and transfer (1 = default, 0 = free). --
 _mfNetworkConfig.pocket = {
 	transferPerItem = 0.05,
+	-- Destroying a product ("Destroy") costs this many times the transfer of the item --
+	voidFactor = 2,
 	devices = {
 		DataAssembler = {upkeepPerMachine=0.5},
+		-- Per stage: upkeepPerMachine * machines ^ upkeepPower (10 machines = 10/s, 50 = 81/s) --
+		MFProcessLine = {upkeepPerMachine=0.5, upkeepPower=1.3},
 		MatterInteractor = {upkeep=0.5},
 		FluidInteractor = {upkeep=0.5},
 	},
@@ -92,6 +96,20 @@ _mfNetworkConfig.pocketStabilization = {prefix="MFPocketStabilization", reductio
 _mfNetworkConfig.pocketThroughput = {prefix="MFPocketThroughput", levels=3, bonus=0.25}
 -- Expansion: more Data Assembler machine slots per level (startup setting MF-da-slot-count + this, max 20) --
 _mfNetworkConfig.pocketExpansion = {prefix="MFPocketExpansion", levels=2, slots=2}
+
+-- PROCESS LINE (scripts/objects/process-line.lua) --
+-- stages: recipe stages (+ Pocket Expansion), baseCount: machines per stage without research, --
+-- maxCounts: per level of the research prefix-1, prefix-2, ... --
+-- buffer: items per product the line keeps between its stages (fluids: x fluidFactor) --
+_mfNetworkConfig.line = {
+	stages = 4,
+	baseCount = 5,
+	prefix = "MFLineScaling",
+	maxCounts = {10, 25, 50},
+	bufferDefault = 500,
+	bufferMax = 5000,
+	fluidFactor = 10,
+}
 
 -- Optional quality bonus (Space Age): per quality level, cables get more bandwidth, --
 -- Access Points more channels and more uplink bandwidth --
@@ -118,6 +136,8 @@ _mfNetworkConfig.devices = {
 	-- A Data Assembler needs one channel per machinesPerChannel installed machines (at least 1) --
 	-- and may also connect to bundle cables (anyCable), its bandwidth = channels × cable bandwidth --
 	DataAssembler = {machinesPerChannel=2, anyCable=true},
+	-- Process Line: one channel per stage, no matter how many machines the stage holds --
+	MFProcessLine = {machinesPerChannel=1, anyCable=true},
 	NetworkExplorer = {needsPool=true},
 	ResourcesCollector = {needsPool=true},
 	MFNetworkStorage = {storage=true},

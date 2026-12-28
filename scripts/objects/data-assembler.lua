@@ -66,6 +66,11 @@ function DA.labNeeds(ent)
     return needs
 end
 
+-- An empty machine slot --
+function DA.newSlot(i)
+    return {index=i, assemblerEnt=nil, assemblerItemName=nil, position={(i * 6), 0}, producedCounts={}, limit=nil, fuelFilter=nil, resourceFilter=nil}
+end
+
 -- Constructor --
 function DA:new(object)
     if object == nil then return end
@@ -80,6 +85,8 @@ function DA:new(object)
     t.entID = object.unit_number
     t.dataNetwork = t.MF.dataNetwork
     t.slots = {}
+    -- Process Line (scripts/objects/process-line.lua): same class, scalable stages and a buffer --
+    if object.name == "MFProcessLine" then t:initLine() end
     t:createHiddenSurface()
     t.stateSprite = rendering.draw_sprite{sprite="DataAssemblerSprite1", target=object, surface=object.surface, render_layer=131}
     UpSys.addObj(t)
@@ -113,60 +120,12 @@ function DA:remove()
     rendering_destroy(self.productSprite)
     -- Flush any pollution accumulated since the last periodic update before the surface is gone
     self:updatePollution()
-    -- Return assembler items + modules to player; return in-progress items to DataNetwork
+    -- Return machines + modules to the player; everything inside them goes to the Data Network
     if self.hiddenSurface and self.hiddenSurface.valid then
-        local player = getPlayer(self.player)
         for _, slot in pairs(self.slots or {}) do
-            if slot.assemblerEnt and slot.assemblerEnt.valid then
-                -- Return in-progress input items to DataNetwork
-                local inputInv = DA.inputInv(slot.assemblerEnt)
-                if inputInv and self.dataNetwork then
-                    for i = 1, #inputInv do
-                        local stack = inputInv[i]
-                        if stack.valid_for_read then
-                            local quality, spoil = IS.stackInfos(stack)
-                            self.dataNetwork:addItems(stack.name, stack.count, quality, spoil)
-                        end
-                    end
-                end
-                -- Return output items to DataNetwork
-                local outInv = DA.outputInv(slot.assemblerEnt)
-                if outInv and self.dataNetwork then
-                    for i = 1, #outInv do
-                        local stack = outInv[i]
-                        if stack.valid_for_read then
-                            local quality, spoil = IS.stackInfos(stack)
-                            self.dataNetwork:addItems(stack.name, stack.count, quality, spoil)
-                        end
-                    end
-                end
-                -- Return leftover fuel to DataNetwork
-                local burner = slot.assemblerEnt.burner
-                if burner and self.dataNetwork then
-                    local fuelInv = burner.inventory
-                    for i = 1, #fuelInv do
-                        local stack = fuelInv[i]
-                        if stack.valid_for_read then
-                            local quality, spoil = IS.stackInfos(stack)
-                            self.dataNetwork:addItems(stack.name, stack.count, quality, spoil)
-                        end
-                    end
-                end
-                -- Return modules and assembler item to player
-                if player and player.valid and slot.assemblerItemName then
-                    local modInv = DA.moduleInv(slot.assemblerEnt)
-                    if modInv then
-                        for i = 1, #modInv do
-                            local stack = modInv[i]
-                            if stack.valid_for_read then
-                                player.insert{name=stack.name, count=stack.count}
-                            end
-                        end
-                    end
-                    player.insert{name=slot.assemblerItemName, count=1}
-                end
-            end
+            self:takeOutMachines(slot, getPlayer(self.player))
         end
+        if self.isLine then self:returnBuffer() end
         game.delete_surface(self.hiddenSurface)
         self.hiddenSurface = nil
     end
@@ -190,6 +149,7 @@ end
 function DA:slotCount()
     local extra = 0
     if self.ent ~= nil and self.ent.valid then extra = CN.extraSlots(self.ent.force) end
+    if self.isLine then return math.min(20, _mfNetworkConfig.line.stages + extra) end
     return math.min(20, _mfDASlotCount + extra)
 end
 
@@ -236,7 +196,7 @@ function DA:createHiddenSurface()
     -- Ensure all slot table entries exist
     for i = 1, self:slotCount() do
         if self.slots[i] == nil then
-            self.slots[i] = {index=i, assemblerEnt=nil, assemblerItemName=nil, position={(i * 6), 0}, producedCounts={}, limit=nil, fuelFilter=nil, resourceFilter=nil}
+            self.slots[i] = DA.newSlot(i)
         end
     end
 end
@@ -315,6 +275,8 @@ end
 
 -- Update --
 function DA:update()
+    -- A Process Line changes its updateTick: never run twice if it is scheduled twice --
+    if self.isLine and self.lastUpdate > 1 and game.tick - self.lastUpdate < self.updateTick then return end
     self.lastUpdate = game.tick
 
     if valid(self) == false then
@@ -341,6 +303,7 @@ function DA:update()
         end
         self:updatePowerLink()
         self:syncSurfaceProperties()
+        if self.isLine then self:lineCompleteUpdate() end
     end
 
     -- Pollution: send it one level up, same rhythm/pattern as MF:updatePollution()
@@ -367,13 +330,18 @@ function DA:update()
     -- the cable network (see scripts/network/cable-network.lua, CN.view)
     local net = CN.view(self)
     if net == nil then return end
+    -- Process Line: products go through its buffer, the stages take from it first --
+    if self.isLine then
+        self:updateLine(net)
+        return
+    end
     -- Route products between the machines of this DA first: a production line inside one
     -- DA doesn't send its intermediates through the network (no bandwidth, no pool needed)
     self:routeInternal(net)
     -- Output first, so the machines never block (design document §9.1).
-    -- Slots set to "internal only" keep their products for the other machines --
+    -- Every product goes where its slot says (DA:productMode) --
     for _, slot in pairs(self.slots or {}) do
-        if slot.assemblerEnt and slot.assemblerEnt.valid and slot.outputMode ~= "internal" then
+        if slot.assemblerEnt and slot.assemblerEnt.valid then
             self:processSlotOutput(slot, net)
         end
     end
@@ -382,6 +350,8 @@ function DA:update()
             self:processSlotInput(slot, net)
             self:processSlotFluids(slot, net)
             self:processSlotFuel(slot, net)
+        elseif slot.assemblerEnt and slot.assemblerEnt.valid then
+            self:drainSlotFluids(slot, net)
         end
     end
 end
@@ -472,6 +442,152 @@ function DA:updatePowerLink()
     end
 end
 
+-------------------------------------------------- Product destinations --------------------------------------------------
+-- Every product of a slot has its own destination, so a by-product (slag, stone) can't stop a
+-- production line:
+--   auto     = the other machines of this DA first, the rest into the network (default)
+--   internal = stays in the DA, the machine waits if nobody needs it
+--   network  = always into the network, never to the other machines
+--   void     = destroyed (costs Quatron, _mfNetworkConfig.pocket.voidFactor)
+DA.productModes = {"auto", "internal", "network", "void"}
+
+-- outputMode is the old "Internal only" switch of the whole slot (old saves and blueprints) --
+function DA.productMode(slot, name)
+    local mode = slot.productModes and slot.productModes[name]
+    if mode ~= nil then return mode end
+    return slot.outputMode == "internal" and "internal" or "auto"
+end
+
+-- The recipe a slot works on; a furnace only reports one while it holds an item --
+function DA.slotRecipePrototype(slot)
+    local ent = slot.assemblerEnt
+    if ent == nil or ent.valid == false or ent.type == "lab" then return nil end
+    local recipe = DA.getRecipe(ent)
+    if recipe == nil and ent.type == "furnace" then recipe = DA.furnaceRecipeForResource(ent, slot.resourceFilter) end
+    return recipe
+end
+
+function DA:setProductMode(slot, name, mode)
+    slot.productModes = slot.productModes or {}
+    -- Turn the old switch into one entry per product first --
+    if slot.outputMode == "internal" then
+        local recipe = DA.slotRecipePrototype(slot)
+        for _, product in pairs(recipe and recipe.products or {}) do
+            if product.name ~= nil and slot.productModes[product.name] == nil then slot.productModes[product.name] = "internal" end
+        end
+        slot.outputMode = nil
+    end
+    slot.productModes[name] = mode ~= "auto" and mode or nil
+end
+
+function DA.countProduced(slot, name, amount)
+    slot.producedCounts = slot.producedCounts or {}
+    slot.producedCounts[name] = (slot.producedCounts[name] or 0) + amount
+end
+
+-- Quatron for destroyed products, billed like a transfer through the pocket wall --
+function DA:payVoid(units)
+    CN.addTransfer(self, units * _mfNetworkConfig.pocket.voidFactor)
+end
+
+-- How many crafts of ingredients a machine keeps in stock --
+function DA:bufferCrafts(slot, recipe)
+    if self.isLine then return self:lineBufferCrafts(slot, recipe) end
+    return 4
+end
+
+-------------------------------------------------- Giving things back --------------------------------------------------
+
+-- Give items to the player; what doesn't fit goes to the Data Network, the rest on the ground --
+function DA:giveBack(player, name, count, quality)
+    quality = IS.quality(quality)
+    if count <= 0 then return end
+    if player ~= nil and player.valid then count = count - player.insert{name=name, count=count, quality=quality} end
+    if count > 0 then self:storeItems(name, count, quality) end
+end
+
+-- Items into the Data Network, on the ground if it is full: nothing gets lost --
+function DA:storeItems(name, count, quality, spoil)
+    if self.dataNetwork ~= nil then count = count - self.dataNetwork:addItems(name, count, quality, spoil) end
+    if count > 0 and self.ent ~= nil and self.ent.valid then
+        self.ent.surface.spill_item_stack{position=self.ent.position, stack=IS.stackDef(name, count, quality, spoil), enable_looted=true}
+    end
+end
+
+-- Empty an inventory into the Data Network --
+function DA:storeInventory(inv)
+    if inv == nil or inv.valid == false then return end
+    for i = 1, #inv do
+        local stack = inv[i]
+        if stack.valid_for_read then
+            local quality, spoil = IS.stackInfos(stack)
+            self:storeItems(stack.name, stack.count, quality, spoil)
+            stack.clear()
+        end
+    end
+end
+
+-- Everything a machine holds (not its modules) into the Data Network --
+function DA:storeMachineContent(ent)
+    self:storeInventory(DA.inputInv(ent))
+    self:storeInventory(DA.outputInv(ent))
+    if ent.burner ~= nil then
+        self:storeInventory(ent.burner.inventory)
+        self:storeInventory(ent.burner.burnt_result_inventory)
+    end
+    for i = 1, FB.count(ent) do
+        local fluid = FB.get(ent, i)
+        if fluid ~= nil and fluid.amount > 0 and self.dataNetwork ~= nil then
+            self.dataNetwork:addFluid(fluid.name, fluid.amount, fluid.temperature)
+            FB.set(ent, i, nil)
+        end
+    end
+end
+
+-- Take the machine(s) with their modules out of a slot and empty it --
+function DA:takeOutMachines(slot, player)
+    local ent = slot.assemblerEnt
+    if ent == nil or ent.valid == false then return end
+    local count = slot.count or 1
+    self:storeMachineContent(ent)
+    for _, entry in pairs(IS.inventoryEntries(DA.moduleInv(ent))) do
+        self:giveBack(player, entry.name, entry.count * count, entry.quality)
+    end
+    if slot.assemblerItemName ~= nil then self:giveBack(player, slot.assemblerItemName, count, ent.quality) end
+    ent.destroy()
+    slot.assemblerEnt = nil
+    slot.assemblerItemName = nil
+    slot.count = nil
+    slot.scale = nil
+    slot.producedCounts = {}
+    slot.fuelFilter = nil
+    slot.resourceFilter = nil
+end
+
+-- Change the recipe. The ingredients of the old one go to the Data Network, modules the new --
+-- recipe doesn't allow to the player --
+function DA:setSlotRecipe(slot, recipeName, player)
+    local ent = slot.assemblerEnt
+    self:storeMachineContent(ent)
+    local modInv = DA.moduleInv(ent)
+    local before = IS.inventoryEntries(modInv)
+    local ejected = {}
+    -- The return value also holds the ingredients of the running craft --
+    for _, item in pairs(ent.set_recipe(recipeName) or {}) do
+        ejected[item.name .. "/" .. IS.quality(item.quality)] = item
+    end
+    for _, entry in pairs(before) do
+        local removed = entry.count - modInv.get_item_count{name=entry.name, quality=entry.quality}
+        self:giveBack(player, entry.name, removed * (slot.count or 1), entry.quality)
+        local item = ejected[entry.name .. "/" .. entry.quality]
+        if item ~= nil then item.count = item.count - removed end
+    end
+    for _, item in pairs(ejected) do
+        if item.count > 0 then self:storeItems(item.name, item.count, item.quality) end
+    end
+    slot.producedCounts = {}
+end
+
 -------------------------------------------------- Internal routing --------------------------------------------------
 
 -- Return the recipe of a slot and its quality name --
@@ -537,7 +653,8 @@ function DA:routeInternal(net)
         if outInv ~= nil then
             for i = 1, #outInv do
                 local stack = outInv[i]
-                for _, consumer in pairs(slots) do
+                local mode = stack.valid_for_read and DA.productMode(producer, stack.name) or nil
+                for _, consumer in pairs(mode ~= "network" and mode ~= "void" and slots or {}) do
                     if stack.valid_for_read == false then break end
                     if consumer ~= producer then
                         local quality, spoil = IS.stackInfos(stack)
@@ -546,8 +663,7 @@ function DA:routeInternal(net)
                             local name = stack.name
                             local inserted = inv.insert(IS.stackDef(name, math.min(need, stack.count), quality, spoil))
                             if inserted > 0 then
-                                producer.producedCounts = producer.producedCounts or {}
-                                producer.producedCounts[name] = (producer.producedCounts[name] or 0) + inserted
+                                DA.countProduced(producer, name, inserted)
                                 if inserted >= stack.count then stack.clear() else stack.count = stack.count - inserted end
                             end
                         end
@@ -566,7 +682,10 @@ function DA:routeInternalFluids(producer, slots, net)
     if recipe == nil then return end
     local products = {}
     for _, product in pairs(recipe.products) do
-        if product.type == "fluid" then products[product.name] = true end
+        if product.type == "fluid" then
+            local mode = DA.productMode(producer, product.name)
+            if mode ~= "network" and mode ~= "void" then products[product.name] = true end
+        end
     end
     if next(products) == nil then return end
     local ent = producer.assemblerEnt
@@ -579,8 +698,7 @@ function DA:routeInternalFluids(producer, slots, net)
                 if consumer ~= producer and not self:slotLimitReached(consumer, DA.getRecipe(consumer.assemblerEnt), net) then
                     local moved = DA.fillFluidInput(consumer, fluid)
                     if moved > 0 then
-                        producer.producedCounts = producer.producedCounts or {}
-                        producer.producedCounts[fluid.name] = (producer.producedCounts[fluid.name] or 0) + moved
+                        DA.countProduced(producer, fluid.name, moved)
                         fluid.amount = fluid.amount - moved
                     end
                 end
@@ -637,15 +755,20 @@ function DA:processSlotOutput(slot, net)
         local stack = outInv[i]
         if stack.valid_for_read then
             local quality, spoil = IS.stackInfos(stack)
-            if net:canAcceptItem(stack.name, stack.count, quality) then
+            local mode = DA.productMode(slot, stack.name)
+            if mode == "void" then
+                DA.countProduced(slot, stack.name, stack.count)
+                self:payVoid(stack.count)
+                stack.clear()
+            -- A Process Line can't use products of another quality itself: never keep them inside --
+            elseif (mode ~= "internal" or (self.isLine and quality ~= IS.defaultQuality)) and net:canAcceptItem(stack.name, stack.count, quality) then
                 -- addItems() may only take part of the stack if storage is nearly full (or
                 -- the cable bandwidth is used up); only clear/report what actually got
                 -- transferred, keep the rest queued.
                 local inserted = net:addItems(stack.name, stack.count, quality, spoil)
                 if inserted > 0 then
                     self.ent.force.get_item_production_statistics(self.ent.surface).on_flow(stack.name, inserted)
-                    slot.producedCounts = slot.producedCounts or {}
-                    slot.producedCounts[stack.name] = (slot.producedCounts[stack.name] or 0) + inserted
+                    DA.countProduced(slot, stack.name, inserted)
                     if inserted >= stack.count then
                         stack.clear()
                     else
@@ -665,7 +788,8 @@ end
 -- had no limit check at all - the item-only loop just never found anything to test.
 function DA:slotLimitReached(slot, recipe, net)
     if not (slot.limit and slot.limit > 0) or recipe == nil then return false end
-    net = net or self.dataNetwork
+    -- The buffer of a Process Line is no stock: the limit counts what the network holds --
+    net = net ~= nil and net.limitNet or net or self.dataNetwork
     local fluidProduct = nil
     for _, product in pairs(recipe.products) do
         if product.type == "item" then
@@ -717,12 +841,13 @@ function DA:processSlotInput(slot, net)
 
     -- Collect what is missing first, so a limited bandwidth budget can be shared between
     -- the ingredients in proportion to what the recipe needs (design document §9.1)
+    local crafts = self:bufferCrafts(slot, recipe)
     local needs = {}
     local totalNeed = 0
     for _, ingredient in pairs(recipe.ingredients) do
         if ingredient.type == "item" then
             local inInput = inputInv.get_item_count(ingredient.name)
-            local target = ingredient.amount * 4
+            local target = ingredient.amount * crafts
             local needed = math.min(target - inInput, net:hasItem(ingredient.name), inputInv.get_insertable_count(ingredient.name))
             if needed > 0 then
                 table.insert(needs, {name=ingredient.name, needed=needed, weight=ingredient.amount})
@@ -738,7 +863,7 @@ function DA:processSlotInput(slot, net)
             toInsert = math.min(toInsert, math.max(1, math.floor(budget * need.weight / totalNeed)))
         end
         local inserted = DA.pullItems(net, inputInv, need.name, toInsert)
-        if inserted > 0 then
+        if inserted > 0 and net.isBuffer ~= true then
             self.ent.force.get_item_production_statistics(self.ent.surface).on_flow(need.name, -inserted)
         end
     end
@@ -799,7 +924,7 @@ function DA:processFurnaceResource(slot, net)
     if recipe then
         for _, ingredient in pairs(recipe.ingredients) do
             if ingredient.type == "item" and ingredient.name == slot.resourceFilter then
-                target = ingredient.amount * 4
+                target = ingredient.amount * self:bufferCrafts(slot, recipe)
                 break
             end
         end
@@ -813,13 +938,18 @@ function DA:processFurnaceResource(slot, net)
     if toInsert <= 0 then return end
 
     local inserted = DA.pullItems(net, inputInv, slot.resourceFilter, toInsert)
-    if inserted > 0 then
+    if inserted > 0 and net.isBuffer ~= true then
         self.ent.force.get_item_production_statistics(self.ent.surface).on_flow(slot.resourceFilter, -inserted)
     end
 end
 
 -- Sync fluid ingredients (fill) and products (drain) with DataNetwork --
 function DA:processSlotFluids(slot, net)
+    self:fillSlotFluids(slot, net)
+    self:drainSlotFluids(slot, net)
+end
+
+function DA:fillSlotFluids(slot, net)
     local recipe = DA.getRecipe(slot.assemblerEnt)
     if recipe == nil then return end
     -- Limit: stop feeding fluid ingredients once DN already has enough of the primary
@@ -855,13 +985,14 @@ function DA:processSlotFluids(slot, net)
                         -- the full amount out of the DataNetwork before writing, so the surplus
                         -- just vanished every tick.
                         local capacity = FB.capacity(ent, i) or 100
-                        local target = math.min(ingredient.amount * 4, capacity - 1)
+                        local target = math.min(ingredient.amount * self:bufferCrafts(slot, recipe), capacity - (self.isLine and 0 or 1))
                         local needed = target - current
                         if needed > 1 then
                             local available = net:hasFluid(ingredient.name)
                             local toAdd = math.min(needed, available, net:fluidBudget())
                             if toAdd > 0 then
-                                toAdd = net:getFluid(ingredient.name, toAdd)
+                                local temperature = nil
+                                toAdd, temperature = net:getFluid(ingredient.name, toAdd)
                                 -- Write back the read fluid (keeps its temperature); only build a new
                                 -- table when the box was genuinely empty (currentFluid == nil).
                                 if currentFluid then
@@ -869,9 +1000,9 @@ function DA:processSlotFluids(slot, net)
                                     FB.set(ent, i, currentFluid)
                                 else
                                     local fluidProto = prototypes.fluid[ingredient.name]
-                                    FB.set(ent, i, {name=ingredient.name, amount=toAdd, temperature=(fluidProto and fluidProto.default_temperature) or 15})
+                                    FB.set(ent, i, {name=ingredient.name, amount=toAdd, temperature=temperature or (fluidProto and fluidProto.default_temperature) or 15})
                                 end
-                                self.ent.force.get_fluid_production_statistics(self.ent.surface).on_flow(ingredient.name, -toAdd)
+                                if net.isBuffer ~= true then self.ent.force.get_fluid_production_statistics(self.ent.surface).on_flow(ingredient.name, -toAdd) end
                             end
                         end
                         break
@@ -880,39 +1011,46 @@ function DA:processSlotFluids(slot, net)
             end
         end
 
-        -- Drain based on actual box CONTENT matching a recipe product, not the static
-        -- prototype production_type. Some multi-fluidbox machines (e.g. Angel's Chemical
-        -- Factory) dynamically route a product into a box the static prototype labels
-        -- "input" when the recipe doesn't use that box as an ingredient slot - gating on
-        -- prodType alone left that box's product never drained, silently filling it up
-        -- until the machine reports full_output forever.
-        -- "Internal only" slots keep their fluid products for the other machines of this DA --
-        if currentFluid and currentFluid.amount > 0 and slot.outputMode ~= "internal" then
-            for _, product in pairs(recipe.products) do
-                if product.type == "fluid" and product.name == currentFluid.name then
-                    local accepted = net:canAcceptFluid(product.name, currentFluid.amount)
-                    if accepted then
-                        -- addFluid() may only take part of it if storage is nearly full;
-                        -- only clear/report what actually got transferred, keep the rest in the box.
-                        local added = net:addFluid(product.name, currentFluid.amount, currentFluid.temperature or 15)
-                        if added > 0 then
-                            self.ent.force.get_fluid_production_statistics(self.ent.surface).on_flow(product.name, added)
-                            slot.producedCounts = slot.producedCounts or {}
-                            slot.producedCounts[product.name] = (slot.producedCounts[product.name] or 0) + added
-                            local remaining = currentFluid.amount - added
-                            if remaining > 0 then
-                                FB.set(ent, i, {name=currentFluid.name, amount=remaining, temperature=currentFluid.temperature})
-                            else
-                                FB.set(ent, i, nil)
-                            end
-                        end
-                    end
-                    break
+        ::continue::
+    end
+end
+
+-- Move fluid products out of the machine --
+function DA:drainSlotFluids(slot, net)
+    local recipe = DA.getRecipe(slot.assemblerEnt)
+    if recipe == nil then return end
+    local products = {}
+    for _, product in pairs(recipe.products) do
+        if product.type == "fluid" then products[product.name] = true end
+    end
+    if next(products) == nil then return end
+    local ent = slot.assemblerEnt
+    -- Drain based on actual box CONTENT matching a recipe product, not the static
+    -- prototype production_type. Some multi-fluidbox machines (e.g. Angel's Chemical
+    -- Factory) dynamically route a product into a box the static prototype labels
+    -- "input" when the recipe doesn't use that box as an ingredient slot - gating on
+    -- prodType alone left that box's product never drained, silently filling it up
+    -- until the machine reports full_output forever.
+    for i = 1, FB.count(ent) do
+        local fluid = FB.get(ent, i)
+        if fluid ~= nil and fluid.amount > 0 and products[fluid.name] == true then
+            local mode = DA.productMode(slot, fluid.name)
+            if mode == "void" then
+                DA.countProduced(slot, fluid.name, fluid.amount)
+                self:payVoid(fluid.amount / _mfNetworkConfig.fluidPerUnit)
+                FB.set(ent, i, nil)
+            elseif mode ~= "internal" and net:canAcceptFluid(fluid.name, fluid.amount) then
+                -- addFluid() may only take part of it if storage is nearly full;
+                -- only clear/report what actually got transferred, keep the rest in the box.
+                local added = net:addFluid(fluid.name, fluid.amount, fluid.temperature or 15)
+                if added > 0 then
+                    self.ent.force.get_fluid_production_statistics(self.ent.surface).on_flow(fluid.name, added)
+                    DA.countProduced(slot, fluid.name, added)
+                    fluid.amount = fluid.amount - added
+                    FB.set(ent, i, fluid.amount > 0 and fluid or nil)
                 end
             end
         end
-
-        ::continue::
     end
 end
 
@@ -932,7 +1070,7 @@ function DA:processSlotFuel(slot, net)
     if toInsert <= 0 then return end
 
     local inserted = DA.pullItems(net, fuelInv, slot.fuelFilter, toInsert)
-    if inserted > 0 then
+    if inserted > 0 and net.isBuffer ~= true then
         self.ent.force.get_item_production_statistics(self.ent.surface).on_flow(slot.fuelFilter, -inserted)
     end
 end
@@ -943,23 +1081,7 @@ function DA:installAssembler(slotIndex, player)
     if slot == nil then return end
 
     if slot.assemblerEnt and slot.assemblerEnt.valid then
-        -- Remove: return modules then assembler item to player
-        local modInv = DA.moduleInv(slot.assemblerEnt)
-        if modInv then
-            for i = 1, #modInv do
-                local stack = modInv[i]
-                if stack.valid_for_read then
-                    player.insert{name=stack.name, count=stack.count}
-                end
-            end
-        end
-        player.insert{name=slot.assemblerItemName, count=1}
-        slot.assemblerEnt.destroy()
-        slot.assemblerEnt = nil
-        slot.assemblerItemName = nil
-        slot.producedCounts = {}
-        slot.fuelFilter = nil
-        slot.resourceFilter = nil
+        self:takeOutMachines(slot, player)
         -- Fewer machines need fewer channels --
         CN.markDirty(self.ent.surface.index)
         return
@@ -985,6 +1107,7 @@ function DA:installAssembler(slotIndex, player)
         name = entityName,
         position = slot.position,
         force = self.ent.force,
+        quality = cursor.quality,
         create_build_effect_smoke = false,
     }
     if newEnt then
@@ -1005,7 +1128,7 @@ function DA:installModule(slotIndex, moduleSlotIndex, player)
 
     local existingStack = modInv[moduleSlotIndex]
     if existingStack and existingStack.valid_for_read then
-        player.insert{name=existingStack.name, count=existingStack.count}
+        self:giveBack(player, existingStack.name, existingStack.count, existingStack.quality)
         existingStack.clear()
     end
 
@@ -1013,7 +1136,7 @@ function DA:installModule(slotIndex, moduleSlotIndex, player)
     if cursor and cursor.valid_for_read then
         local proto = prototypes.item[cursor.name]
         if proto and proto.type == "module" then
-            local inserted = modInv.insert{name=cursor.name, count=1}
+            local inserted = modInv.insert{name=cursor.name, count=1, quality=cursor.quality}
             if inserted > 0 then cursor.count = cursor.count - 1 end
         end
     end
@@ -1134,7 +1257,7 @@ function DA:validate()
     if self.slots == nil then self.slots = {} end
     for i = 1, self:slotCount() do
         if self.slots[i] == nil then
-            self.slots[i] = {index=i, assemblerEnt=nil, assemblerItemName=nil, position={(i * 6), 0}, producedCounts={}, limit=nil, fuelFilter=nil, resourceFilter=nil}
+            self.slots[i] = DA.newSlot(i)
         end
     end
     for _, slot in pairs(self.slots) do
@@ -1144,7 +1267,12 @@ function DA:validate()
         end
         -- Migrate from the old single-scalar producedCount to a per-item/fluid breakdown
         if slot.producedCounts == nil then slot.producedCounts = {} end
+        -- Products of removed mods --
+        for name, _ in pairs(slot.productModes or {}) do
+            if prototypes.item[name] == nil and prototypes.fluid[name] == nil then slot.productModes[name] = nil end
+        end
     end
+    if self.isLine then self:validateLine() end
 end
 
 -- Calculate units per minute for a slot --
@@ -1246,7 +1374,8 @@ end
 -- Return needIn, needOut, internal
 function DA:networkDemand()
     local fluidPerUnit = _mfNetworkConfig.fluidPerUnit
-    local produced, consumed, keepInside = {}, {}, {}
+    -- produced: may feed the other machines, direct: straight into the network --
+    local produced, consumed, keepInside, direct = {}, {}, {}, 0
     for _, slot in pairs(self.slots or {}) do
         local inputs, outputs = self:getSlotIOInfo(slot)
         for _, info in pairs(inputs) do
@@ -1255,11 +1384,17 @@ function DA:networkDemand()
         end
         for _, info in pairs(outputs) do
             local key = info.type .. "/" .. info.name
-            produced[key] = (produced[key] or 0) + info.rate / 60 / (info.type == "fluid" and fluidPerUnit or 1)
-            if slot.outputMode == "internal" then keepInside[key] = true end
+            local rate = info.rate / 60 / (info.type == "fluid" and fluidPerUnit or 1)
+            local mode = DA.productMode(slot, info.name)
+            if mode == "network" then
+                direct = direct + rate
+            elseif mode ~= "void" then
+                produced[key] = (produced[key] or 0) + rate
+                if mode == "internal" then keepInside[key] = true end
+            end
         end
     end
-    local needIn, needOut, internal = 0, 0, 0
+    local needIn, needOut, internal = 0, direct, 0
     for key, amount in pairs(consumed) do
         local inside = math.min(amount, produced[key] or 0)
         internal = internal + inside
@@ -1291,11 +1426,11 @@ function DA:updateNetworkIOLabels(GUITable)
     local needIn, needOut, internal = self:networkDemand()
     local demand = needIn + needOut
     local machines = CN.machineCount(self)
-    local perChannel = _mfNetworkConfig.devices.DataAssembler.machinesPerChannel
+    local perChannel = _mfNetworkConfig.devices[self.ent.name].machinesPerChannel
     local channels = math.max(1, math.ceil(machines / perChannel))
     GUITable.vars["DA.IOTotal"].caption = {"gui-description.DANetIOTotal", Util.toRNumber(demand), Util.toRNumber(needIn), Util.toRNumber(needOut)}
     GUITable.vars["DA.IOInternal"].caption = {"gui-description.DANetIOInternal", Util.toRNumber(internal)}
-    GUITable.vars["DA.IOChannels"].caption = {"gui-description.DANetIOChannels", channels, machines, perChannel}
+    GUITable.vars["DA.IOChannels"].caption = {self.isLine and "gui-description.PLNetIOChannels" or "gui-description.DANetIOChannels", channels, machines, perChannel}
     -- Bandwidth of the current connection, with the Quatron level / research bonus of the AP --
     local state = CN.state(self)
     local current = 0
@@ -1399,6 +1534,10 @@ function DA:getSlotStatus(slot)
     if self:slotLimitReached(slot, recipe) then
         return "Limit Reached", _mfYellow
     end
+    -- Process Line: the recipe forbids speed effects, the extra machines don't help --
+    if slot.scale ~= nil and slot.scale < slot.count * 0.99 then
+        return {"gui-description.PLNotScaled"}, _mfYellow, {"gui-description.PLNotScaledTT", string.format("%.1f", slot.scale), slot.count}
+    end
     local mapped = _mfSlotStatusMap[slot.assemblerEnt.status]
     if mapped then
         return mapped[1], mapped[2]
@@ -1413,7 +1552,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 
     if justCreated == true then
 
-        GUITable.vars.GUITitle.caption = {"gui-description.DataAssembler"}
+        GUITable.vars.GUITitle.caption = {self.isLine and "entity-name.MFProcessLine" or "gui-description.DataAssembler"}
         GUITable.vars.DA = self
 
         -- Slots frame
@@ -1425,7 +1564,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
         slotsFrame.style.left_margin = 3
         slotsFrame.style.right_margin = 3
 
-        GAPI.addSubtitle(GUITable, "", slotsFrame, {"gui-description.Assembler"})
+        GAPI.addSubtitle(GUITable, "", slotsFrame, {self.isLine and "gui-description.PLStages" or "gui-description.Assembler"})
 
         local slotsScrollPane = GAPI.addScrollPane(GUITable, "", slotsFrame)
         slotsScrollPane.style.minimal_height = 400
@@ -1444,11 +1583,15 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
         infoFrame.style.minimal_width = 200
 
         GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.Information"})
-        GAPI.addLabel(GUITable, "", infoFrame, "Click empty assembler slot with assembler in hand to install.", _mfWhite)
-        GAPI.addLabel(GUITable, "", infoFrame, "Click filled slot to remove assembler.", _mfWhite)
-        GAPI.addLabel(GUITable, "", infoFrame, "Select recipe via the recipe picker per slot.", _mfWhite)
-        GAPI.addLabel(GUITable, "", infoFrame, "Select fuel via the fuel picker for burner-based assemblers.", _mfWhite)
-        GAPI.addLabel(GUITable, "", infoFrame, "Click module slot to swap with cursor item.", _mfWhite)
+        if self.isLine then
+            self:createLineInfos(GUITable, infoFrame)
+        else
+            GAPI.addLabel(GUITable, "", infoFrame, "Click empty assembler slot with assembler in hand to install.", _mfWhite)
+            GAPI.addLabel(GUITable, "", infoFrame, "Click filled slot to remove assembler.", _mfWhite)
+            GAPI.addLabel(GUITable, "", infoFrame, "Select recipe via the recipe picker per slot.", _mfWhite)
+            GAPI.addLabel(GUITable, "", infoFrame, "Select fuel via the fuel picker for burner-based assemblers.", _mfWhite)
+            GAPI.addLabel(GUITable, "", infoFrame, "Click module slot to swap with cursor item.", _mfWhite)
+        end
 
         -- Display icon: player-chosen alt-mode icon shown above the DA entity
         GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.DisplayIcon"})
@@ -1480,6 +1623,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
     GUITable.vars.DADirty = nil
 
     self:updateNetworkIOLabels(GUITable)
+    if self.isLine then self:updateLineInfos(GUITable) end
 
     -- Always update electricity display (MF internal energy)
     local iec = self.MF and self.MF.internalEnergyObj
@@ -1520,7 +1664,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
         for i = 1, self:slotCount() do
             -- Slots unlocked by the Pocket Expansion research --
             if self.slots ~= nil and self.slots[i] == nil then
-                self.slots[i] = {index=i, assemblerEnt=nil, assemblerItemName=nil, position={(i * 6), 0}, producedCounts={}, limit=nil, fuelFilter=nil, resourceFilter=nil}
+                self.slots[i] = DA.newSlot(i)
             end
             local slot = self.slots and self.slots[i]
             if slot then self:createSlotCard(GUITable, slotsTable, slot, i) end
@@ -1572,8 +1716,8 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
     -- Assembler button (click = install from cursor / remove existing)
     local hasAssembler = slot.assemblerEnt ~= nil and slot.assemblerEnt.valid
     local assemblerSprite = hasAssembler and ("item/" .. slot.assemblerItemName) or "utility/empty_module_slot"
-    local assemblerTT = hasAssembler and {"", "[item=" .. slot.assemblerItemName .. "] ", slot.assemblerItemName, "\n(Click to remove)"} or "Click with assembler in hand to install"
-    local assemblerBtn = GAPI.addButton(GUITable, "D.A.AssemblerSlotBtn_" .. slotIndex, cardFrame, assemblerSprite, assemblerSprite, assemblerTT, 50, false, true, nil, hasAssembler and "MF_Fake_Button_Green" or "MF_Fake_Button_Red", {ID=self.entID, slotIndex=slotIndex})
+    local assemblerTT = self.isLine and self:lineMachineTooltip(slot) or hasAssembler and {"", "[item=" .. slot.assemblerItemName .. "] ", slot.assemblerItemName, "\n(Click to remove)"} or "Click with assembler in hand to install"
+    local assemblerBtn = GAPI.addButton(GUITable, "D.A.AssemblerSlotBtn_" .. slotIndex, cardFrame, assemblerSprite, assemblerSprite, assemblerTT, 50, false, true, self.isLine and slot.count or nil, hasAssembler and "MF_Fake_Button_Green" or "MF_Fake_Button_Red", {ID=self.entID, slotIndex=slotIndex})
 
     -- Info column
     local infoFlow = GAPI.addFlow(GUITable, "", cardFrame, "vertical", false)
@@ -1658,8 +1802,21 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
     GAPI.addLabel(GUITable, "", limitRow, "Max: ", _mfWhite)
     local limitField = GAPI.addTextField(GUITable, "D.A.LimitField_" .. slotIndex, limitRow, slot.limit and tostring(slot.limit) or "", "Stoppe Produktion wenn DataNetwork >= X enthält (leer = unbegrenzt)", false, true, false, false, false, {ID=self.entID, slotIndex=slotIndex})
     limitField.style.width = 80
-    -- Internal only: products stay inside this DA for its other machines --
-    GAPI.addCheckBox(GUITable, "D.A.InternalOnly_" .. slotIndex, limitRow, {"gui-description.DAInternalOnly"}, {"gui-description.DAInternalOnlyTT"}, slot.outputMode == "internal", false, {ID=self.entID, slotIndex=slotIndex})
+    -- Destination of every product --
+    local recipe = DA.slotRecipePrototype(slot)
+    for k, product in pairs(recipe and recipe.products or {}) do
+        if product.type == "item" or product.type == "fluid" then
+            local row = GAPI.addFlow(GUITable, "", infoFlow, "horizontal", false)
+            row.style.vertical_align = "center"
+            GAPI.addLabel(GUITable, "", row, {"", "[" .. product.type .. "=" .. product.name .. "] →"}, _mfWhite, {"gui-description.DAModeTT"})
+            local items, selected = {}, 1
+            for index, mode in ipairs(DA.productModes) do
+                items[index] = {"gui-description.DAMode-" .. mode}
+                if DA.productMode(slot, product.name) == mode then selected = index end
+            end
+            GAPI.addDropDown(GUITable, "D.A.ProductMode_" .. slotIndex .. "_" .. k, row, items, selected, false, {"gui-description.DAModeTT"}, {ID=self.entID, slotIndex=slotIndex, product=product.name})
+        end
+    end
 
     -- Progress bar (saved for lightweight updates)
     if hasAssembler then
@@ -1679,8 +1836,8 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
                 local stack = modInv[mi]
                 local hasModule = stack.valid_for_read
                 local modSprite = hasModule and ("item/" .. stack.name) or "utility/empty_module_slot"
-                local modTT = hasModule and {"", stack.name, "\n(Click to swap)"} or "Click with module in hand to install"
-                GAPI.addButton(GUITable, "D.A.ModuleSlotBtn_" .. slotIndex .. "_" .. mi, modRow, modSprite, modSprite, modTT, 24, false, true, nil, hasModule and "MF_Fake_Button_Green" or "MF_Fake_Button_Red", {ID=self.entID, slotIndex=slotIndex, moduleSlot=mi})
+                local modTT = self.isLine and {"gui-description.PLModuleTT", slot.count or 1, hasModule and stack.prototype.localised_name or "-"} or hasModule and {"", stack.name, "\n(Click to swap)"} or "Click with module in hand to install"
+                GAPI.addButton(GUITable, "D.A.ModuleSlotBtn_" .. slotIndex .. "_" .. mi, modRow, modSprite, modSprite, modTT, 24, false, true, self.isLine and slot.count or nil, hasModule and "MF_Fake_Button_Green" or "MF_Fake_Button_Red", {ID=self.entID, slotIndex=slotIndex, moduleSlot=mi})
             end
         end
     end
@@ -1706,7 +1863,11 @@ function DA.interaction(event, MFPlayer)
         local slotIndex = event.element.tags.slotIndex
         local obj = storage.dataAssemblerTable[objID]
         if valid(obj) == false then return end
-        obj:installAssembler(slotIndex, getPlayer(MFPlayer.name))
+        if obj.isLine then
+            obj:lineMachineClicked(slotIndex, getPlayer(MFPlayer.name), event.shift == true)
+        else
+            obj:installAssembler(slotIndex, getPlayer(MFPlayer.name))
+        end
         markDirtyAndUpdate()
         return
     end
@@ -1728,18 +1889,31 @@ function DA.interaction(event, MFPlayer)
         local moduleSlot = event.element.tags.moduleSlot
         local obj = storage.dataAssemblerTable[objID]
         if valid(obj) == false then return end
-        obj:installModule(slotIndex, moduleSlot, getPlayer(MFPlayer.name))
+        if obj.isLine then
+            obj:lineModuleClicked(slotIndex, moduleSlot, getPlayer(MFPlayer.name))
+        else
+            obj:installModule(slotIndex, moduleSlot, getPlayer(MFPlayer.name))
+        end
         markDirtyAndUpdate()
         return
     end
 
-    -- Internal only checkbox: keep the products of this slot inside the DA
-    if string.find(event.element.name, "D.A.InternalOnly_", 1, true) then
+    -- Destination of a product (drop-down; a click on it also arrives here and changes nothing)
+    if string.find(event.element.name, "D.A.ProductMode_", 1, true) then
         local obj = storage.dataAssemblerTable[event.element.tags.ID]
         if valid(obj) == false then return end
         local slot = obj.slots and obj.slots[event.element.tags.slotIndex]
-        if slot == nil then return end
-        slot.outputMode = event.element.state == true and "internal" or nil
+        local mode = DA.productModes[event.element.selected_index]
+        if slot == nil or mode == nil or DA.productMode(slot, event.element.tags.product) == mode then return end
+        obj:setProductMode(slot, event.element.tags.product, mode)
+        return
+    end
+
+    -- Process Line: buffer size per product
+    if string.find(event.element.name, "D.A.BufferLimit", 1, true) then
+        local obj = storage.dataAssemblerTable[event.element.tags.ID]
+        if valid(obj) == false or obj.isLine ~= true then return end
+        obj:setBufferLimit(tonumber(event.element.text))
         return
     end
 
@@ -1776,12 +1950,8 @@ function DA.interaction(event, MFPlayer)
             end
             return
         end
-        if recipeName then
-            slot.assemblerEnt.set_recipe(recipeName)
-        else
-            slot.assemblerEnt.set_recipe(nil)
-        end
-        slot.producedCounts = {}
+        obj:setSlotRecipe(slot, recipeName, getPlayer(MFPlayer.name))
+        if obj.isLine then obj:applyScale(slot) end
         markDirtyAndUpdate()
         return
     end
@@ -1806,6 +1976,7 @@ function DA.interaction(event, MFPlayer)
             end
             return
         end
+        if slot.resourceFilter ~= chosen then obj:storeInventory(DA.inputInv(slot.assemblerEnt)) end
         slot.resourceFilter = chosen
         slot.producedCounts = {}
         markDirtyAndUpdate()
@@ -1841,23 +2012,31 @@ function DA:settingsToBlueprintTags()
     local slotData = {}
     for i, slot in pairs(self.slots or {}) do
         if slot.assemblerItemName then
-            local recipe = slot.assemblerEnt and slot.assemblerEnt.valid and DA.getRecipe(slot.assemblerEnt)
-            local modules = {}
+            -- A furnace finds its recipe itself (resourceFilter), set_recipe fails on it --
+            local recipe = slot.assemblerEnt and slot.assemblerEnt.valid and slot.assemblerEnt.type ~= "furnace" and DA.getRecipe(slot.assemblerEnt)
+            local modules, moduleQualities = {}, {}
             if slot.assemblerEnt and slot.assemblerEnt.valid then
                 local modInv = DA.moduleInv(slot.assemblerEnt)
                 if modInv then
                     for mi = 1, #modInv do
                         local stack = modInv[mi]
-                        if stack.valid_for_read then modules[mi] = stack.name end
+                        if stack.valid_for_read then
+                            modules[mi] = stack.name
+                            moduleQualities[mi] = stack.quality.name
+                        end
                     end
                 end
             end
             slotData[i] = {
                 assemblerItemName = slot.assemblerItemName,
-                recipe = recipe and recipe.name,
+                recipe = recipe and recipe.name or nil,
                 modules = modules,
                 limit = slot.limit,
                 outputMode = slot.outputMode,
+                productModes = slot.productModes,
+                count = slot.count,
+                quality = slot.assemblerEnt and slot.assemblerEnt.valid and slot.assemblerEnt.quality.name or nil,
+                moduleQualities = moduleQualities,
                 fuelFilter = slot.fuelFilter,
                 resourceFilter = slot.resourceFilter,
             }
@@ -1865,7 +2044,19 @@ function DA:settingsToBlueprintTags()
     end
     tags["daSlots"] = slotData
     tags["daProductIcon"] = self.productIcon
+    tags["daBufferLimit"] = self.bufferLimit
     return tags
+end
+
+-- Product destinations out of the blueprint data of a slot --
+function DA.readProductModes(slot, slotData)
+    if slotData.outputMode == "internal" then slot.outputMode = "internal" end
+    for name, mode in pairs(slotData.productModes or {}) do
+        if prototypes.item[name] ~= nil or prototypes.fluid[name] ~= nil then
+            slot.productModes = slot.productModes or {}
+            slot.productModes[name] = mode
+        end
+    end
 end
 
 function DA:blueprintTagsToSettings(tags)
@@ -1878,10 +2069,14 @@ function DA:blueprintTagsToSettings(tags)
         self:createHiddenSurface()
     end
     local player = self.player and game.players[self.player]
+    if self.isLine then
+        self:lineFromBlueprint(tags, player)
+        return
+    end
     for i, slotData in pairs(tags["daSlots"]) do
         local slot = self.slots and self.slots[i]
         if slot == nil then
-            self.slots[i] = {index=i, assemblerEnt=nil, assemblerItemName=nil, position={(i * 6), 0}, producedCounts={}, limit=nil, fuelFilter=nil, resourceFilter=nil}
+            self.slots[i] = DA.newSlot(i)
             slot = self.slots[i]
         end
         if slotData.assemblerItemName then
@@ -1898,7 +2093,7 @@ function DA:blueprintTagsToSettings(tags)
                 if slot.assemblerEnt and slot.assemblerEnt.valid then slot.assemblerEnt.destroy() end
                 slot.assemblerEnt = self.hiddenSurface.create_entity{name=entityName, position=slot.position, force=self.ent.force, create_build_effect_smoke=false}
                 slot.assemblerItemName = slotData.assemblerItemName
-                if slot.assemblerEnt and slotData.recipe then
+                if slot.assemblerEnt and slotData.recipe and slot.assemblerEnt.type ~= "furnace" then
                     slot.assemblerEnt.set_recipe(slotData.recipe)
                 end
                 if slot.assemblerEnt and slotData.modules then
@@ -1920,9 +2115,7 @@ function DA:blueprintTagsToSettings(tags)
         if slotData.limit and slotData.limit > 0 then
             slot.limit = slotData.limit
         end
-        if slotData.outputMode == "internal" then
-            slot.outputMode = "internal"
-        end
+        DA.readProductModes(slot, slotData)
         if slotData.fuelFilter and prototypes.item[slotData.fuelFilter] then
             slot.fuelFilter = slotData.fuelFilter
         end

@@ -256,7 +256,14 @@ function CN.pocketCost(obj)
 	local def = config.pocket.devices[obj.ent.name]
 	if def == nil then return nil end
 	local upkeep = def.upkeep or 0
-	if def.upkeepPerMachine ~= nil then upkeep = def.upkeepPerMachine * CN.machineCount(obj) end
+	if def.upkeepPower ~= nil then
+		-- Process Line: every stage gets more expensive the more machines it holds --
+		for _, slot in pairs(obj.slots or {}) do
+			if slot.assemblerEnt ~= nil and slot.assemblerEnt.valid then upkeep = upkeep + def.upkeepPerMachine * (slot.count or 1) ^ def.upkeepPower end
+		end
+	elseif def.upkeepPerMachine ~= nil then
+		upkeep = def.upkeepPerMachine * CN.machineCount(obj)
+	end
 	local transfer = (obj.pocketTransfer or 0) * config.pocket.transferPerItem
 	obj.pocketTransfer = 0
 	local cost = upkeep * globalMultiplier("MF-pocket-upkeep-multiplier") + transfer * globalMultiplier("MF-pocket-transfer-multiplier")
