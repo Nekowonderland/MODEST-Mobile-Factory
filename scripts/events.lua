@@ -77,6 +77,7 @@ function Event.entityDamaged(event)
 	-- if event.entity == nil or event.entity.valid == false then return end
 	if event.entity == nil or event.entity.valid == false then return end
 	if event.entity.force.name == "enemy" or event.entity.force.name == "neutral" then return end
+	GD.ignoreOwnDamage(event)
 	-- Test if this is in the Control Center --
 	if string.match(event.entity.surface.name, _mfControlSurfaceName) then
 		event.entity.health = event.entity.max_health

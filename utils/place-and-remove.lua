@@ -301,7 +301,7 @@ function Event.somethingWasRemoved(event)
 	if removedFloor == _mfGunDeckSurfaceName then
 		local deckMF = getMF(removedSurfacePlayer)
 		if deckMF ~= nil then
-			GD.unregisterTurret(deckMF, removedEnt.unit_number)
+			GD.unregisterTurret(deckMF, removedEnt.unit_number, event.buffer)
 		end
 		-- MF objects on the Gun Deck (the generic entsTable-based removal path below never runs --
 		-- for Gun Deck placements, this branch always returns before reaching it) --

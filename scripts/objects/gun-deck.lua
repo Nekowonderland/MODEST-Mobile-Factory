@@ -54,7 +54,7 @@ end
 -- Turret-attack research bonus ("turret-attack" effects are keyed by entity name). Range variants
 -- of other mods (turret-range-research, LR_Turret_2: "<name>-ranged-N") often miss these effects,
 -- so the entity behind the item that places the turret counts as well; the larger value wins.
-local function turretAttackBonus(force, entity)
+function GD.turretAttackBonus(force, entity)
     local function get(name)
         local ok, v = pcall(function() return force.get_turret_attack_modifier(name) end)
         return ok and v or 0
@@ -159,7 +159,7 @@ end
 function GD.reconstruct(MF)
     if MF.gdS == nil or not MF.gdS.valid then return end
     local old = (MF.gunDeck and MF.gunDeck.turrets) or {}
-    MF.gunDeck = {turrets = {}}
+    MF.gunDeck = {turrets = {}, hasTwins = MF.gunDeck and MF.gunDeck.hasTwins}
     for _, entity in pairs(MF.gdS.find_entities_filtered{type = GD.turretTypes}) do
         do
             local prev = old[entity.unit_number]
@@ -177,6 +177,16 @@ function GD.reconstruct(MF)
             else
                 GD.registerTurret(MF, entity)
             end
+        end
+    end
+    -- Turrets that are gone (replaced by other mods): the ammo of their twin goes to the new turret --
+    for unitNumber, td in pairs(old) do
+        if MF.gunDeck.turrets[unitNumber] == nil and td.twin ~= nil then
+            local successor = nil
+            for _, new in pairs(MF.gunDeck.turrets) do
+                if new.relX == td.relX and new.relY == td.relY then successor = new.entity break end
+            end
+            GD.removeTwin(MF, td, nil, successor)
         end
     end
 end
@@ -197,25 +207,19 @@ function GD.checkSync(MF)
 end
 
 -- Unregister a turret removed from the Gun Deck surface
-function GD.unregisterTurret(MF, unitNumber)
+-- buffer: items the player or robot gets, takes the ammo of the twin (else it goes to the Data Network)
+function GD.unregisterTurret(MF, unitNumber, buffer)
     if MF.gunDeck == nil then return end
+    local td = MF.gunDeck.turrets[unitNumber]
+    if td ~= nil and td.twin ~= nil then GD.removeTwin(MF, td, buffer) end
     MF.gunDeck.turrets[unitNumber] = nil
-end
-
--- Credit kills/damage to dealer so HeroTurretRedux can track progress and promote.
-local function creditKill(dealer, actualDamage, died)
-    if not (dealer and dealer.valid) then return end
-    dealer.damage_dealt = (dealer.damage_dealt or 0) + actualDamage
-    if died then dealer.kills = (dealer.kills or 0) + 1 end
 end
 
 local function fireBullet(MF, surface, target, damage, dealer)
     if not target.valid then return false end
     local targetPos = target.position
-    local prevHp    = target.health
+    -- The game credits damage and kills to the dealer itself --
     target.damage(damage, getForce(MF.player), "physical", nil, dealer)
-    local died = not target.valid
-    creditKill(dealer, died and prevHp or (prevHp - target.health), died)
     surface.create_entity{name="explosion-hit", position=targetPos}
     return true
 end
@@ -225,10 +229,7 @@ local function fireLaser(MF, surface, target, energyCost, damage, dealer, damage
     if EI.energy(MF.internalEnergyObj) < energyCost then return false end
     EI.removeEnergy(MF.internalEnergyObj, energyCost)
     local targetPos = target.position
-    local prevHp    = target.health
     target.damage(damage, getForce(MF.player), damageType or "laser", nil, dealer)
-    local died = not target.valid
-    creditKill(dealer, died and prevHp or (prevHp - target.health), died)
     surface.create_entity{name="explosion-hit", position=targetPos}
     return true
 end
@@ -357,12 +358,15 @@ local function bestTarget(enemies, ranks)
     return best
 end
 
--- Called every _eventTick30 ticks from MF:update, only fires when tank is stationary
+-- Called every _eventTick30 ticks from MF:update, the script combat only fires when the tank is stationary
 function GD.updateCombat(MF)
     if MF.ent == nil or not MF.ent.valid then return end
-    if MF.ent.speed ~= 0 then return end
     GD.checkSync(MF)
     if MF.gunDeck == nil or not next(MF.gunDeck.turrets) then return end
+    -- Invisible twins on the Mobile Factory do the shooting (gun-deck-twins.lua). The script combat
+    -- below is only used in the classic mode and for turrets without a twin
+    if GD.options(MF).mode == "twins" then GD.updateTwins(MF) end
+    if MF.ent.speed ~= 0 then return end
 
     local surface = MF.ent.surface
     local tankPos = MF.ent.position
@@ -400,7 +404,13 @@ function GD.updateCombat(MF)
     for _, entry in ipairs(turretSnapshot) do
         local unitNum, td = entry[1], entry[2]
         if td.entity == nil or not td.entity.valid then
+            GD.removeTwin(MF, td)
             MF.gunDeck.turrets[unitNum] = nil
+        elseif td.twin ~= nil then
+            if debugEnabled and td.twin.valid then
+                drawDebug(surface, td.twin.position, td, 0, td.twin.shooting_target ~= nil and 1 or 0, debugLine, MF.ent.orientation)
+                debugLine = debugLine + 1
+            end
         elseif td.turretType ~= nil then
             td.accumulator = (td.accumulator or 0) + _eventTick30
             -- Turrets registered before turnRange/gdDirection existed (older save, not yet
@@ -427,7 +437,7 @@ function GD.updateCombat(MF)
 
             -- Effective damage multiplier: turret modifier × ammo-damage research × turret-attack research
             local dmgBonus = category and force.get_ammo_damage_modifier(category) or 0
-            local damageMod = td.damageModifier * (1 + dmgBonus) * (1 + turretAttackBonus(force, td.entity))
+            local damageMod = td.damageModifier * (1 + dmgBonus) * (1 + GD.turretAttackBonus(force, td.entity))
 
             -- Only search for enemies once we have enough accumulated ticks to fire
             if td.accumulator < effectiveCooldown then

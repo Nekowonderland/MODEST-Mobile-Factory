@@ -125,6 +125,29 @@ function GUI.updateOptionGUIMFTab(GUITable)
 	allowedPlayersLabel.style.maximal_width = 340
 	allowedPlayersLabel.style.single_line = false
 
+	-- Add the Gun Deck Options --
+	local MF = GUITable.MFPlayer.MF
+	if MF.gdS ~= nil and MF.gdS.valid == true then
+		local options = GD.options(MF)
+		GAPI.addSubtitle(GUITable, "", flow, {"gui-description.GunDeckOpt"})
+		GAPI.addCheckBox(GUITable, "Opt.GUI.GunDeckTwins", flow, {"gui-description.GunDeckTwins"}, {"gui-description.GunDeckTwinsTT"}, options.mode == "twins")
+		if options.mode == "twins" then
+			GAPI.addLabel(GUITable, "", flow, {"gui-description.GunDeckOutside"}, nil, {"gui-description.GunDeckOutsideTT"}, false, nil, _mfLabelType.yellowTitle)
+			-- One Checkbox per Turret type on the Gun Deck --
+			local names = {}
+			for _, td in pairs(MF.gunDeck ~= nil and MF.gunDeck.turrets or {}) do
+				if td.entity ~= nil and td.entity.valid == true and td.twin ~= nil then names[td.entity.name] = true end
+			end
+			for name, _ in pairs(names) do
+				local arc = GD.hasFiringArc(name)
+				local text = {"", "[entity=" .. name .. "] ", prototypes.entity[name].localised_name}
+				if arc then text = {"", text, " ", {"gui-description.GunDeckArc"}} end
+				local checkBox = GAPI.addCheckBox(GUITable, "Opt.GUI.GunDeckOutside" .. name, flow, text, {"gui-description.GunDeckOutsideTT"}, arc or options.outside[name] == true, false, {turret=name})
+				checkBox.enabled = arc == false
+			end
+		end
+	end
+
 end
 
 -- Update the GUITab --

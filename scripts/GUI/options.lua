@@ -21,6 +21,14 @@ function GUI.readOptions(option, player)
 		MF.varTable.allowedPlayers[game.players[selectedPlayer].index] = false
 	end
 
+	if name == "Opt.GUI.GunDeckTwins" then
+		GD.setMode(MF, option.state == true and "twins" or "classic")
+	end
+
+	if string.match(name, "^Opt%.GUI%.GunDeckOutside") then
+		GD.options(MF).outside[option.tags.turret] = option.state == true or nil
+	end
+
 	------------------- GUI -------------------
 
 	if string.match(name, "Opt.GUI.MainGUIButtonsVisible") then

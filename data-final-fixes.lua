@@ -113,3 +113,5 @@ require("prototypes/tile/planet-tiles.lua")
 require("prototypes/technology/pocket-fold.lua")
 -- Sand of other mods as an alternative to mfSand --
 require("prototypes/compat/sand.lua")
+-- Invisible copies of every turret for the Gun Deck (needs the turrets of every mod) --
+require("prototypes/entity/gun-deck-twins.lua")

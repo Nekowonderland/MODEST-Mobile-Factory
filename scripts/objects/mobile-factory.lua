@@ -153,6 +153,7 @@ function MF:remove()
 	for _, ent in pairs(self.innerEnts or {}) do
 		if ent ~= nil and ent.valid then ent.destroy() end
 	end
+	GD.removeTwins(self)
 	self.ent = nil
 	-- self:removeSyncArea()
 end
@@ -305,8 +306,14 @@ function MF:update(event)
 	-- Check the Mobile Factory (picked up or destroyed: the pollution emitter goes too) --
 	if self.ent == nil or self.ent.valid == false then
 		mfCall(MF.followPollutionEmitter, self)
+		if self.gunDeck ~= nil and self.gunDeck.hasTwins == true then
+			self.gunDeck.hasTwins = false
+			mfCall(GD.removeTwins, self)
+		end
 		return
 	end
+	-- Invisible Gun Deck turrets move with the Mobile Factory --
+	mfCall(GD.followTwins, self)
 
 	-- Check if the Deployment should be removed (If the Mobile Factory is moving)
 	if self.ent.speed ~= 0 and self.deployed == true then
