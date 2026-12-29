@@ -7,6 +7,7 @@ Event = Event or {}
 require("utils/profiler.lua")
 require("utils/settings.lua")
 require("utils/network-config.lua")
+require("utils/radar-config.lua")
 require("utils/fluid-box.lua")
 require("scripts/Util.lua")
 require("scripts/network/item-store.lua")
@@ -51,6 +52,7 @@ require("scripts/objects/energy-dispenser.lua")
 require("scripts/objects/gun-deck.lua")
 require("scripts/objects/terminal.lua")
 require("scripts/objects/dimensional-anchor.lua")
+require("scripts/objects/dimensional-radar.lua")
 require("scripts/objects/construction-laser.lua")
 
 -- When the mod init --
@@ -355,6 +357,11 @@ function onPlayerSetupBlueprint(event)
 	mfCall(Event.playerSetupBlueprint, event)
 end
 
+-- An area was chosen with a selection tool (Deep Scan of the Dimensional Radar) --
+function onPlayerSelectedArea(event)
+	mfCall(RDR.areaSelected, event)
+end
+
 -- Called when a Localized Name is requested --
 function onStringTranslated(event)
 	mfCall(GUI.onStringTranslated, event)
@@ -430,6 +437,7 @@ script.on_event(defines.events.on_entity_settings_pasted, onSettingsPasted)
 script.on_event(defines.events.on_force_created, onForceCreated)
 script.on_event(defines.events.on_player_changed_force, onPlayerChangedForce)
 script.on_event(defines.events.on_player_setup_blueprint, onPlayerSetupBlueprint)
+script.on_event(defines.events.on_player_selected_area, onPlayerSelectedArea)
 script.on_event(defines.events.on_string_translated, onStringTranslated)
 script.on_event(defines.events.on_player_rotated_entity, onEntityRotated)
 script.on_event("OpenTTGUI", onShortcutPressed)

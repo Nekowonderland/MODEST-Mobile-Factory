@@ -480,6 +480,13 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- Dimensional Radar --
+	if string.match(event.element.name, "^R%.D%.R%.") then
+		RDR.interaction(event, player)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- Dimensional Anchor: rest/unfold levels, priority, crystals --
 	if string.match(event.element.name, "^A%.N%.C%.") then
 		ANC.interaction(event, player)
@@ -552,6 +559,13 @@ function GUI.onGuiElemChanged(event)
 	local MF = getMF(player.name)
 	if MF == nil then return end
 	
+	-- Dimensional Radar --
+	if string.match(event.element.name, "^R%.D%.R%.") then
+		RDR.interaction(event, player)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- If this is for the Option GUI --
 	if string.match(event.element.name, "Opt.GUI.") then
 		GUI.readOptions(event.element, player)

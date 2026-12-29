@@ -56,10 +56,12 @@ function createTableList()
 	addObject{tableName="terminalTable", tag="TRM", objName="MFTerminal", noOutside=true, canInCCAnywhere=true}
 	-- Dimensional Anchor (design document §22): created by script in the Control Room, never placed --
 	addObject{tableName="anchorTable", tag="ANC", objName="MFDimensionalAnchor", noPlaced=true, noOutside=true}
+	-- Dimensional Radar: one per Mobile Factory, anywhere in the Control Room and only there --
+	addObject{tableName="radarTable", tag="RDR", objName="MFDimensionalRadar", noOutside=true, canInCCAnywhere=true, onlyInCC=true}
 end
 
 -- Add an Object to the System --
--- {tableName, tag, objName, noUpsys, noOutside, noInside, canInCC, canInCCAnywhere, noPlaced} --
+-- {tableName, tag, objName, noUpsys, noOutside, noInside, canInCC, canInCCAnywhere, noPlaced, onlyInCC} --
 function addObject(table)
 	-- Check the objTable --
 	if storage.objTable == nil then storage.objTable = {} end

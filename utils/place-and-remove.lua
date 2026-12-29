@@ -122,6 +122,14 @@ function Event.somethingWasPlaced(event)
 		elseif objInfo.canInCC == true and objInfo.canInCCAnywhere ~= true and checkCCTile(entity) == false then
 			MFPlayer.ent.print({"", locName, " ", {"gui-description.PlaceableInsideTheCCCArea"}})
 			destroyEntity = true
+		-- Only in the Control Room --
+		elseif objInfo.onlyInCC == true and MFFloor ~= _mfControlSurfaceName then
+			MFPlayer.ent.print({"", locName, " ", {"gui-description.PlaceableOnlyInCC"}})
+			destroyEntity = true
+		-- Only one radar per Mobile Factory --
+		elseif entName == "MFDimensionalRadar" and type ~= "entity-ghost" and RDR.get(getMFBySurface(entity.surface)) ~= nil then
+			MFPlayer.ent.print({"", locName, " ", {"gui-description.RadarOnlyOne"}})
+			destroyEntity = true
 		-- Only one terminal per Mobile Factory level --
 		elseif entName == "MFTerminal" and type ~= "entity-ghost" and TRM.canPlace(entity) == false then
 			MFPlayer.ent.print({"", locName, " ", {"gui-description.MFTerminalOnePerLevel"}})
