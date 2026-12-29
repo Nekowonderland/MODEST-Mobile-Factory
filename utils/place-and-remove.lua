@@ -481,6 +481,20 @@ end
 -- the Entity was free, e.g. cheat mode). Robots still have event.stack, scripts have neither --
 local function refuseEntity(event, entity, player)
 	local surface, position = entity.surface, entity.position
+	-- An Entity with an equipment grid (Mobile Factory) is mined, so the item keeps the equipment --
+	if entity.grid ~= nil and entity.grid.count() > 0 then
+		local inv = game.create_inventory(20)
+		if entity.mine{inventory=inv, force=true, raise_destroyed=false, ignore_minable=true} == true then
+			for i = 1, #inv do
+				if inv[i].valid_for_read == true and player.insert(inv[i]) == 0 then
+					surface.spill_item_stack{position=position, stack=inv[i], enable_looted=true, allow_belts=false}
+				end
+			end
+			inv.destroy()
+			return
+		end
+		inv.destroy()
+	end
 	local items = {}
 	if event.consumed_items ~= nil and event.consumed_items.valid == true then
 		for i = 1, #event.consumed_items do

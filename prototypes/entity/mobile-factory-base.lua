@@ -189,9 +189,9 @@ data:extend{mf}
 
 -- Create Mobile Factory Item --
 local mfI = {}
--- F2: "item-with-entity-data" merged into "item" (place_result carries entity data automatically)
--- mfI.type = "item-with-entity-data"
-mfI.type = "item"
+-- Must be "item-with-entity-data" (like the vanilla tank): a plain "item" loses the equipment grid --
+-- when the Mobile Factory is picked up --
+mfI.type = "item-with-entity-data"
 mfI.name = "MobileFactory"
 mfI.icon = "__Mobile_Factory__/graphics/mobile-factory/tank.png"
 mfI.icon_size = 256
@@ -256,9 +256,7 @@ function createNewMF(name, color, size, order, icon)
 	nMFE.selection_box = {{-2*size, -3.5*size}, {1.6*size, 2.5*size}}
 	data:extend{nMFE}
 	
-	-- F2: "item-with-entity-data" merged into "item"
-	-- local nMFI = table.deepcopy(data.raw["item-with-entity-data"].MobileFactory)
-	local nMFI = table.deepcopy(data.raw.item.MobileFactory)
+	local nMFI = table.deepcopy(data.raw["item-with-entity-data"].MobileFactory)
 	nMFI.name = name
 	nMFI.order = order
 	nMFI.icon = icon
