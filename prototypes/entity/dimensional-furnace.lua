@@ -15,7 +15,9 @@ dfE.dying_explosion = "medium-explosion"
 dfE.resistances = {{type="fire",percent=80}}
 dfE.collision_box = {{-1.2, -1.2}, {1.2, 1.2}}
 dfE.selection_box = {{-1.5, -1.5}, {1.5, 1.5}}
-dfE.module_specification = {module_slots=2,module_info_icon_shift={0, 0.8}}
+dfE.module_slots = 2
+dfE.icon_draw_specification = {shift={0, -0.1}}
+dfE.icons_positioning = {{inventory_index=defines.inventory.crafter_modules, shift={0, 0.8}}}
 dfE.allowed_effects = {"consumption", "speed", "productivity", "pollution"}
 dfE.crafting_categories = {"DimensionalSmelting", "smelting"}
 dfE.result_inventory_size = 1

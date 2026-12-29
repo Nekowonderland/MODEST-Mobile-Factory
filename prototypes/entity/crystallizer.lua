@@ -93,11 +93,11 @@ cE.energy_source =
       emissions_per_minute = {pollution=3}
     }
 cE.energy_usage = "800kW"
-cE.module_specification =
-    {
-      module_slots = 2
-    }
+cE.module_slots = 2
 cE.allowed_effects = {"consumption", "speed", "productivity", "pollution"}
+-- MK1 → MK2 → MK3 by placing on top or with the upgrade planner --
+cE.fast_replaceable_group = "Crystallizer"
+cE.next_upgrade = "CrystallizerMK2"
 data:extend{cE}
 
 -- Item --
@@ -125,3 +125,53 @@ cR.ingredients =
     }
 cR.results = {{type="item", name="Crystallizer", amount=1}}
 data:extend{cR}
+
+---------------------- MK2 / MK3 ----------------------
+-- Factorio can't add module slots to a placed machine by research, so more slots are own machines --
+local function crystallizerMK(def)
+	local icons = {{icon=cE.icon, icon_size=cE.icon_size, tint=def.tint}}
+
+	local ent = table.deepcopy(cE)
+	ent.name = def.name
+	ent.icon, ent.icon_size = nil, nil
+	ent.icons = icons
+	ent.minable.result = def.name
+	ent.max_health = def.health
+	ent.crafting_speed = def.speed
+	ent.energy_usage = def.energy
+	ent.energy_source.emissions_per_minute = {pollution=def.pollution}
+	ent.module_slots = def.modules
+	ent.next_upgrade = def.next
+	ent.graphics_set.animation.layers[1].tint = def.tint
+
+	local item = table.deepcopy(cI)
+	item.name = def.name
+	item.icon, item.icon_size = nil, nil
+	item.icons = icons
+	item.place_result = def.name
+	item.order = def.order
+
+	local recipe = table.deepcopy(cR)
+	recipe.name = def.name
+	recipe.ingredients = def.ingredients
+	recipe.results = {{type="item", name=def.name, amount=1}}
+
+	data:extend{ent, item, recipe, {
+		type = "technology",
+		name = def.name,
+		icons = icons,
+		unit = {count=def.count, time=60, ingredients={{"DimensionalSample", def.sample}, {"DimensionalCrystal", def.crystal}}},
+		prerequisites = {def.prerequisite},
+		effects = {{type="unlock-recipe", recipe=def.name}}
+	}}
+end
+
+crystallizerMK{name="CrystallizerMK2", next="CrystallizerMK3", order="c-2", tint={r=0.6, g=0.8, b=1},
+	speed=1.5, modules=3, energy="1300kW", pollution=4, health=400,
+	ingredients={{type="item", name="Crystallizer", amount=1}, {type="item", name="CrystalizedCircuit", amount=10}, {type="item", name="MachineFrame3", amount=4}},
+	count=20, sample=200, crystal=1, prerequisite="DimensionalCrystal"}
+
+crystallizerMK{name="CrystallizerMK3", order="c-3", tint={r=1, g=0.72, b=0.38},
+	speed=2, modules=4, energy="2MW", pollution=5, health=450,
+	ingredients={{type="item", name="CrystallizerMK2", amount=1}, {type="item", name="CrystalizedCircuit", amount=25}, {type="item", name="MachineFrame3", amount=8}},
+	count=40, sample=400, crystal=3, prerequisite="CrystallizerMK2"}
