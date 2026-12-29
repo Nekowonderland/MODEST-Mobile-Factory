@@ -122,123 +122,7 @@ function FI:update()
 	
 end
 
--- Tooltip Infos --
-function FI:getTooltipInfos(GUITable, mainFrame, justCreated)
-
-	-- Create the Data Network Frame --
-	DN.addDataNetworkFrame(GUITable, mainFrame, self, justCreated)
-
-	if justCreated == true then
-
-		-- Set the GUI Title --
-		GUITable.vars.GUITitle.caption = {"gui-description.FluidInteractor"}
-
-		-- Set the Main Frame Height --
-		mainFrame.style.height = 350
-
-		-- Create the Network Inventory Frame --
-		local inventoryFrame = GAPI.addFrame(GUITable, "InventoryFrame", mainFrame, "vertical", true)
-		inventoryFrame.style = "MFFrame1"
-		inventoryFrame.style.vertically_stretchable = true
-		inventoryFrame.style.left_padding = 3
-		inventoryFrame.style.right_padding = 3
-		inventoryFrame.style.left_margin = 3
-		inventoryFrame.style.right_margin = 3
-		inventoryFrame.style.minimal_width = 200
-
-		-- Add the Title --
-		GAPI.addSubtitle(GUITable, "", inventoryFrame, {"gui-description.Inventory"})
-
-		-- Create the Inventory Table --
-		GAPI.addTable(GUITable, "InventoryTable", inventoryFrame, 1, true)
-
-		-- Check if the Parameters can be modified --
-		if valid(self.dataNetwork) == false then return end
-
-		-- Create the Parameters Frame --
-		local parametersFrame = GAPI.addFrame(GUITable, "ParametersFrame", mainFrame, "vertical", true)
-		parametersFrame.style = "MFFrame1"
-		parametersFrame.style.vertically_stretchable = true
-		parametersFrame.style.left_padding = 3
-		parametersFrame.style.right_padding = 3
-		parametersFrame.style.right_margin = 3
-
-		-- Add the Title --
-		GAPI.addSubtitle(GUITable, "", parametersFrame, {"gui-description.Settings"})
-
-		-- Add the Mode Selection --
-		GAPI.addLabel(GUITable, "", parametersFrame, {"gui-description.MIFIChangeMod"}, nil, {"gui-description.MIFIChangeModMITT"}, false, nil, _mfLabelType.yellowTitle)
-		local state = "left"
-		if self.selectedMode == "output" then state = "right" end
-		GAPI.addSwitch(GUITable, "F.I.ModeSwitch", parametersFrame, {"gui-description.Input"}, {"gui-description.Output"}, "", "", state, false, {ID=self.ent.unit_number})
-
-		-- Create the Inventory Selection Label --
-		GAPI.addLabel(GUITable, "", parametersFrame, {"gui-description.MIFITargetedInv"}, nil, {"gui-description.MIFITargetedInvMITT"}, false, nil, _mfLabelType.yellowTitle)
-
-		-- Initialise the Inventory List --
-		local invs = {{"", {"gui-description.None"}}}
-
-		-- Create the Deep Tank List --
-		local selectedIndex = 1
-		local i = 1
-		for k, deepTank in pairs(self.dataNetwork.DTKTable) do
-			if deepTank ~= nil and deepTank.ent ~= nil then
-				i = i + 1
-				local fluid
-				if deepTank.inventoryFluid ~= nil then
-					fluid = deepTank.inventoryFluid
-				elseif  deepTank.filter ~= nil then
-					fluid = deepTank.filter
-				end
-
-				if fluid then
-					invs[i] = {"", "[img=fluid/"..fluid.."] ", prototypes.fluid[fluid].localised_name, " - ", deepTank.ID}
-				else
-					invs[i] = {"", "", {"gui-description.Empty"}, "", " - ", deepTank.ID}
-				end
-
-				if self.selectedInv and type(self.selectedInv) == "table" and self.selectedInv.entID == deepTank.entID then
-					selectedIndex = i
-				end
-			end
-		end
-
-		-- Create the DropDown --
-		if selectedIndex > table_size(invs) then selectedIndex = nil end
-		GAPI.addDropDown(GUITable, "F.I.TargetDD", parametersFrame, invs, selectedIndex, false, "", {ID=self.ent.unit_number})
-
-	end
-
-	-- Get the Table --
-	local inventoryTable = GUITable.vars.InventoryTable
-
-	-- Clear the Table --
-	inventoryTable.clear()
-
-	-- Get the Fluid inside --
-	local fluidName = {"gui-description.Empty"}
-	local fluidCount = 0
-	for name, amount in pairs(self.ent.get_fluid_contents() or {}) do
-			fluidName = name
-			fluidCount = amount
-	end
-
-	-- Create the Fluid Label --
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSDTFluidName", fluidName}, _mfOrange)
-
-	-- Create the Amount Label --
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSDTAmount", fluidCount}, _mfOrange)
-
-	-- Create the Filter Label --
-	local filterName = self.selectedFilter ~= nil and Util.getLocFluidName(self.selectedFilter) or {"gui-description.None"}
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.MIFIFilter", filterName}, _mfOrange)
-
-	-- Update the Filter --
-	if self.selectedFilter ~= nil then
-		GUITable.vars.filter.elem_value = self.selectedFilter
-	end
-
-end
+-- (Window: scripts/objects/interactor-gui.lua) --
 
 -- Change the Mode --
 function FI:changeMode(mode)
@@ -386,7 +270,8 @@ function FI.interaction(event)
 		local objId = event.element.tags.ID
 		local obj = storage.fluidInteractorTable[objId]
 		if obj == nil then return end
-		obj:changeInventory(tonumber(event.element.items[event.element.selected_index][5]))
+		-- targets: storage ID per entry, "none" = no fixed target (interactor-gui.lua) --
+		obj:changeInventory(tonumber(event.element.tags.targets[event.element.selected_index]))
 		return
 	end
 

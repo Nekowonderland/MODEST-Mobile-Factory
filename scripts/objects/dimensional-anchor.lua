@@ -673,91 +673,7 @@ end
 
 -------------------------------------------------- GUI --------------------------------------------------
 
-local stageColors = {off = _mfWhite, stable = _mfGreen, low = _mfYellow, unstable = _mfYellow, contraction = _mfOrange, collapse = _mfRed}
-
--- Seconds as m:ss --
-local function clock(seconds)
-	seconds = math.max(0, math.floor(seconds))
-	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
-end
-
--- Tooltip Infos: buffer, upkeep and the levels with their rest buttons and priority --
-function ANC:getTooltipInfos(GUITable, mainFrame, justCreated)
-	if justCreated == true then
-		GUITable.vars.GUITitle.caption = {"gui-description.AnchorTitle"}
-	end
-	-- Rebuilt on every update (few elements) --
-	local frame = GAPI.addFrame(GUITable, "AnchorFrame", mainFrame, "vertical", true)
-	frame.style = "MFFrame1"
-	frame.style.vertically_stretchable = true
-	frame.style.minimal_width = 420
-	frame.style.left_padding = 3
-	frame.style.right_padding = 3
-
-	GAPI.addSubtitle(GUITable, "", frame, {"gui-description.Information"})
-	GAPI.addLabel(GUITable, "", frame, {"gui-description.AnchorStage-" .. self.stage}, stageColors[self.stage] or _mfWhite, {"gui-description.AnchorStageTT"})
-	if self.stage ~= "off" then
-		local share = self.maxCharge > 0 and self.charge / self.maxCharge or 0
-		GAPI.addLabel(GUITable, "", frame, {"gui-description.AnchorBuffer", Util.toRNumber(self.charge), Util.toRNumber(self.maxCharge)}, _mfOrange)
-		GAPI.addProgressBar(GUITable, "", frame, "", nil, false, _mfPurple or _mfBlue, share, 400)
-		GAPI.addLabel(GUITable, "", frame, {"gui-description.AnchorUpkeep", string.format("%.1f", self.demand), string.format("%.1f", self.fullDemand)}, _mfOrange, {"gui-description.AnchorUpkeepTT"})
-		local iqc = self.MF.internalQuatronObj
-		local level = (iqc ~= nil and iqc.ent ~= nil and iqc.ent.valid) and EI.energyLevel(iqc) or 1
-		GAPI.addLabel(GUITable, "", frame, {"gui-description.AnchorQuatron", string.format("%.1f", self.quatronPerSecond or 0), string.format("%.1f", _mfAnchorQuatronEfficiency(level))}, _mfOrange)
-		if self.demand > 0 then
-			GAPI.addLabel(GUITable, "", frame, {"gui-description.AnchorLasts", clock(self.charge / self.demand)}, _mfOrange)
-		end
-	end
-	local inv = self.ent.get_inventory(defines.inventory.chest)
-	GAPI.addLabel(GUITable, "", frame, {"gui-description.AnchorCrystals", inv.get_item_count("DimensionalCrystal"), _mfAnchor.crystalValue}, _mfOrange, {"gui-description.AnchorCrystalsTT"})
-	local button = GAPI.addSimpleButton(GUITable, "A.N.C.Crystals", frame, {"gui-description.AnchorInsertCrystals"}, {"gui-description.AnchorInsertCrystalsTT"}, false, {ID=self.entID})
-	button.style.horizontally_stretchable = true
-
-	-- Levels --
-	GAPI.addSubtitle(GUITable, "", frame, {"gui-description.AnchorLevels"})
-	local list = GAPI.addTable(GUITable, "", frame, 5)
-	list.style.horizontal_spacing = 8
-	for _, header in pairs({"AnchorColLevel", "AnchorColArea", "AnchorColUpkeep", "AnchorColState", "AnchorColActions"}) do
-		GAPI.addLabel(GUITable, "", list, {"gui-description." .. header}, _mfYellow)
-	end
-	local rank = {}
-	for i, key in pairs(self.priority or {}) do rank[key] = i end
-	for _, key in pairs(self:levelKeys()) do
-		local state = self:level(key)
-		GAPI.addLabel(GUITable, "", list, TRM.levelCaption(key), _mfWhite)
-		GAPI.addLabel(GUITable, "", list, tostring(self:levelArea(key)), _mfOrange)
-		local cost = self:levelUpkeep(key)
-		if state.state ~= "active" then cost = cost * _mfAnchor.restFactor end
-		GAPI.addLabel(GUITable, "", list, string.format("%.1f/s", cost), _mfOrange)
-		local stateText = {"gui-description.AnchorState-" .. state.state}
-		if state.state == "unfolding" then stateText = {"gui-description.AnchorState-unfolding", clock(((state.readyAt or game.tick) - game.tick) / 60)} end
-		if state.state == "rest" and state.auto == true then stateText = {"gui-description.AnchorState-restAuto"} end
-		if state.state == "active" and state.contracted == true then
-			stateText = state.expandAt ~= nil and {"gui-description.AnchorState-expanding", clock((state.expandAt - game.tick) / 60)} or {"gui-description.AnchorState-contracted", ANC.coreSize(key) * 2}
-		end
-		GAPI.addLabel(GUITable, "", list, stateText, state.state == "active" and _mfGreen or _mfYellow)
-		local actions = GAPI.addFlow(GUITable, "", list, "horizontal")
-		if _mfAnchor.fixed[key] ~= nil then
-			GAPI.addLabel(GUITable, "", actions, {"gui-description.AnchorFixed"}, _mfWhite, {"gui-description.AnchorFixedTT"})
-		else
-			local tags = {ID=self.entID, key=key}
-			local disabled = self.stage == "off"
-			local b
-			if state.state == "active" then
-				b = GAPI.addSimpleButton(GUITable, "A.N.C.Rest" .. key, actions, {"gui-description.AnchorRest"}, {"gui-description.AnchorRestTT", math.floor(_mfAnchor.restFactor * 100)}, false, tags)
-			elseif state.state == "rest" then
-				b = GAPI.addSimpleButton(GUITable, "A.N.C.Unfold" .. key, actions, {"gui-description.AnchorUnfold"}, {"gui-description.AnchorUnfoldTT", _mfAnchor.unfoldSeconds}, false, tags)
-			end
-			if b ~= nil then b.enabled = not disabled end
-			local up = GAPI.addSimpleButton(GUITable, "A.N.C.Up" .. key, actions, "▲", {"gui-description.AnchorPriorityUpTT"}, false, tags)
-			up.style.width = 28
-			up.enabled = (rank[key] or 1) > 1
-			local down = GAPI.addSimpleButton(GUITable, "A.N.C.Down" .. key, actions, "▼", {"gui-description.AnchorPriorityDownTT"}, false, tags)
-			down.style.width = 28
-			down.enabled = (rank[key] or 0) < #(self.priority or {})
-		end
-	end
-end
+-- (Window: scripts/objects/anchor-gui.lua) --
 
 -- Called if the Player interacted with the GUI --
 function ANC.interaction(event, player)
@@ -778,10 +694,11 @@ function ANC.interaction(event, player)
 	elseif string.match(name, "^A%.N%.C%.Unfold") then
 		obj:startUnfold(key)
 	elseif string.match(name, "^A%.N%.C%.Up") or string.match(name, "^A%.N%.C%.Down") then
+		-- The window shows the most important level on top, the list starts with the first one to rest --
 		local list = obj.priority or {}
 		for i, k in pairs(list) do
 			if k == key then
-				local j = string.match(name, "^A%.N%.C%.Up") and i - 1 or i + 1
+				local j = string.match(name, "^A%.N%.C%.Up") and i + 1 or i - 1
 				if list[j] ~= nil then list[i], list[j] = list[j], list[i] end
 				break
 			end

@@ -108,6 +108,35 @@ function DN:updateSpoilage()
 	end
 end
 
+-- Drop-downs of a device: Data Network (Access Points, old wireless mode) or channel priority --
+function DN.addNetworkSelectors(GUITable, parent, obj)
+	-- Add the Select Data Network Dropdown --
+	local networks = {}
+	local selected = 1
+	local total = 0
+	for _, MF in pairs(storage.MFTable) do
+		if canUse(GUITable.MFPlayer, MF) then
+			table.insert(networks, MF.player)
+			total = total + 1
+			if obj.dataNetwork.ID == MF.dataNetwork.ID then selected = total end
+		end
+	end
+
+	-- Create the Select Network Drop Down --
+	-- (cable mode: the network of a device is decided by its cable and Access Point) --
+	if table_size(networks) > 0 and (CN.legacy() or CN.nodeKind(obj.ent.name) == "ap") then
+		GAPI.addLabel(GUITable, "", parent, {"", {"gui-description.DNSelectDataNetwork"}, ":"}, nil, {"gui-description.DNSelectDataNetworkLabelTT"}, false, nil, _mfLabelType.yellowTitle)
+		GAPI.addDropDown(GUITable, "D.N.Select", parent, networks, selected, true, "", {ID=obj.ent.unit_number})
+	end
+
+	-- Create the Channel Priority Drop Down (cable mode, devices only) --
+	if CN.legacy() == false and CN.nodeKind(obj.ent.name) ~= nil and CN.nodeKind(obj.ent.name) ~= "ap" then
+		GAPI.addLabel(GUITable, "", parent, {"", {"gui-description.MFNetPriority"}, ":"}, nil, {"gui-description.MFNetPriorityTT"}, false, nil, _mfLabelType.yellowTitle)
+		local priority = CN.data().priority[obj.ent.unit_number] or CN.priority.normal
+		GAPI.addDropDown(GUITable, "D.N.Priority", parent, {{"gui-description.MFNetPriorityLow"}, {"gui-description.MFNetPriorityNormal"}, {"gui-description.MFNetPriorityHigh"}}, priority, false, "", {ID=obj.ent.unit_number})
+	end
+end
+
 -- Create a Data Network Frame --
 function DN.addDataNetworkFrame(GUITable, mainFrame, obj, justCreated)
 
@@ -127,33 +156,7 @@ function DN.addDataNetworkFrame(GUITable, mainFrame, obj, justCreated)
 		-- Add the Title --
 		GAPI.addSubtitle(GUITable, "", frame, {"gui-description.DNTitle"})
 
-		-- Add the Select Data Network Dropdown --
-		local networks = {}
-		local selected = 1
-		local total = 0
-		for _, MF in pairs(storage.MFTable) do
-			if canUse(GUITable.MFPlayer, MF) then
-				table.insert(networks, MF.player)
-				total = total + 1
-				if obj.dataNetwork.ID == MF.dataNetwork.ID then selected = total end
-			end
-		end
-
-		-- Create the Select Data Network Label --
-		GAPI.addLabel(GUITable, "", frame, {"", {"gui-description.DNSelectDataNetwork"}, ":"}, nil, {"gui-description.DNSelectDataNetworkLabelTT"}, false, nil, _mfLabelType.yellowTitle)
-
-		-- Create the Select Network Drop Down --
-		-- (cable mode: the network of a device is decided by its cable and Access Point) --
-		if table_size(networks) > 0 and (CN.legacy() or CN.nodeKind(obj.ent.name) == "ap") then
-			GAPI.addDropDown(GUITable, "D.N.Select", frame, networks, selected, true, "", {ID=obj.ent.unit_number})
-		end
-
-		-- Create the Channel Priority Drop Down (cable mode, devices only) --
-		if CN.legacy() == false and CN.nodeKind(obj.ent.name) ~= nil and CN.nodeKind(obj.ent.name) ~= "ap" then
-			GAPI.addLabel(GUITable, "", frame, {"", {"gui-description.MFNetPriority"}, ":"}, nil, {"gui-description.MFNetPriorityTT"}, false, nil, _mfLabelType.yellowTitle)
-			local priority = CN.data().priority[obj.ent.unit_number] or CN.priority.normal
-			GAPI.addDropDown(GUITable, "D.N.Priority", frame, {{"gui-description.MFNetPriorityLow"}, {"gui-description.MFNetPriorityNormal"}, {"gui-description.MFNetPriorityHigh"}}, priority, false, "", {ID=obj.ent.unit_number})
-		end
+		DN.addNetworkSelectors(GUITable, frame, obj)
 
 		-- Create the Information Flow --
 		GAPI.addTable(GUITable, "DNInfoTable", frame, 1, true)

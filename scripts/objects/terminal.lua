@@ -457,22 +457,30 @@ function TRM:pullQuatron()
 	if added ~= nil and added > 0 then EI.removeEnergy(iqc, added) end
 end
 
--- Recharge the hubs that reach this terminal over the backbone (like a port its coupled APs) --
-function TRM:chargeHubs()
-	for hubUnit, terminalUnit in pairs(CN.data().hubLink) do
-		if terminalUnit == self.entID and EI.energy(self) > 0 then
-			local hub = CN.getAP(hubUnit)
-			if hub ~= nil then
-				-- Read the level first: emptying the terminal resets it to 1 --
-				local level = EI.energyLevel(self)
-				local amount = math.min(EI.missingEnergy(hub), EI.energy(self))
-				if amount > 0 then
-					local added = EI.addEnergy(hub, amount, level)
-					if added ~= nil and added > 0 then EI.removeEnergy(self, added) end
-				end
-				hub.portLevel = level
-			end
+-- Access Points this terminal supplies with Quatron: the hubs on its backbone and, in the --
+-- Control Room, the ports (they stand on no cable and have no other source there) --
+function TRM:supplied()
+	local list = self:hubs()
+	if self.MF ~= nil and self.ent.surface == self.MF.ccS then
+		for _, ap in pairs(storage.networkAccessPointTable or {}) do
+			if valid(ap) == true and ap.MF == self.MF and CN.isPort(ap) then table.insert(list, ap) end
 		end
+	end
+	return list
+end
+
+-- Recharge the hubs and ports (like a port its coupled APs) --
+function TRM:chargeHubs()
+	for _, hub in ipairs(self:supplied()) do
+		if EI.energy(self) <= 0 then return end
+		-- Read the level first: emptying the terminal resets it to 1 --
+		local level = EI.energyLevel(self)
+		local amount = math.min(EI.missingEnergy(hub), EI.energy(self))
+		if amount > 0 then
+			local added = EI.addEnergy(hub, amount, level)
+			if added ~= nil and added > 0 then EI.removeEnergy(self, added) end
+		end
+		hub.portLevel = level
 	end
 end
 
@@ -517,6 +525,116 @@ function TRM:explorerView()
 		{__index=function(_, k) if NE[k] ~= nil then return NE[k] end return terminal[k] end})
 end
 
+-- Hubs of this level that reach the terminal over the backbone --
+function TRM:hubs()
+	local list = {}
+	for hubUnit, terminalUnit in pairs(CN.data().hubLink) do
+		local hub = terminalUnit == self.entID and CN.getAP(hubUnit) or nil
+		if hub ~= nil then table.insert(list, hub) end
+	end
+	return list
+end
+
+-- Quatron per second the anchor, all terminals, hubs, ports and coupled Access Points take out of the Internal Quatron Cube --
+function TRM.quatronDemand(MF)
+	local total = 0
+	for _, terminal in pairs(storage.terminalTable or {}) do
+		-- Levels at rest take nothing --
+		if valid(terminal) == true and terminal.MF == MF and ANC.isFrozen(terminal.ent.surface) ~= true then
+			total = total + (terminal.totalConsumption or 0)
+			for _, hub in ipairs(terminal:supplied()) do
+				total = total + (hub.totalConsumption or 0)
+				-- A port passes Quatron on to its coupled Access Points --
+				for unit, _ in pairs(CN.isPort(hub) and hub.links or {}) do
+					local ap = CN.getAP(unit)
+					if ap ~= nil and CN.isCoupled(ap) then total = total + (ap.totalConsumption or 0) end
+				end
+			end
+		end
+	end
+	-- Dimensional Anchor: the lasting need, without refilling its buffer --
+	local anchor = ANC.get(MF)
+	local cube = MF ~= nil and MF.internalQuatronObj or nil
+	if anchor ~= nil and anchor.stage ~= "off" and cube ~= nil then
+		total = total + (anchor.demand or 0) / _mfAnchorQuatronEfficiency(EI.energyLevel(cube))
+	end
+	return total
+end
+
+-- Internal Quatron Cube: charge, capacity, demand (per second), reserve (seconds) and level + reason --
+function TRM.quatronReserve(MF)
+	local cube = MF ~= nil and MF.internalQuatronObj or nil
+	local info = {level="bad", reason={"gui-description.DAStatusEmpty"}, charge=0, capacity=0, demand=TRM.quatronDemand(MF)}
+	if cube ~= nil and cube.ent ~= nil and cube.ent.valid then info.charge, info.capacity = EI.energy(cube), EI.maxEnergy(cube) or 0 end
+	if info.demand > 0 then info.reserve = info.charge / info.demand end
+	if info.charge > 0 then
+		info.level, info.reason = "good", {"gui-description.DAStatusOK"}
+		if info.reserve ~= nil and info.reserve < 600 then info.level, info.reason = "warn", {"gui-description.TRMStatusQuatronLow", SB.duration(info.reserve)} end
+	end
+	return info
+end
+
+-- Quatron reserve and electric network of the whole Mobile Factory (window: access-point-gui.lua) --
+-- quatron = NAP:quatronStatus of this terminal --
+function TRM:updateTerminalStatus(GUITable, quatron)
+	local rate = Util.toRNumber
+	local info = TRM.quatronReserve(self.MF)
+	SB.setState(GUITable, "Quatron", info, {"gui-description.DASumQuatron", rate(info.charge)})
+	SB.setRow(GUITable, "MFQuatron", rate(info.charge) .. " / " .. rate(info.capacity), info.capacity > 0 and info.charge / info.capacity or 0, info.level)
+	SB.setRow(GUITable, "MFConsumption", {"gui-description.DAValAPQuatron", rate(info.demand)})
+	SB.setRow(GUITable, "MFReserve", info.reserve ~= nil and {"gui-description.DAValReserve", SB.duration(info.reserve)} or "-")
+
+	local energy = {level="good", reason={"gui-description.DAStatusOK"}, satisfaction=0}
+	local sub = self.ent.electric_network
+	local network = sub ~= nil and sub.parent_network or nil
+	if network ~= nil then
+		energy.linked = true
+		SB.readPower(energy, network)
+	end
+	SB.ratePower(energy)
+	SB.setState(GUITable, "Energy", energy, {"gui-description.DASumEnergy", SB.percent(energy.satisfaction)})
+	SB.setPowerRows(GUITable, energy)
+end
+
+-- Worst state of a level (terminal, hubs, Access Points, ports), so the level buttons show where something is wrong --
+function TRM.levelStatus(MF, key)
+	if ANC.isFrozen(MF[key]) then return {level="off", reason={"gui-description.AnchorLevelAtRest"}} end
+	local ent = TRM.get(MF, key)
+	local terminal = ent ~= nil and ent.valid and storage.terminalTable[ent.unit_number] or nil
+	if terminal == nil or CN.legacy() then return nil end
+	local states = {terminal:networkStatus()}
+	-- Hubs, Access Points and ports standing on this level --
+	for _, ap in pairs(storage.networkAccessPointTable or {}) do
+		if valid(ap) == true and ap.ent.surface == MF[key] then
+			table.insert(states, ap:networkStatus())
+			table.insert(states, ap:quatronStatus())
+		end
+	end
+	local worst = SB.worst(table.unpack(states))
+	-- off = standby, here it would look like a level at rest --
+	return worst.level == "off" and {level="good", reason=""} or worst
+end
+
+-- Level buttons: status, own level and levels at rest are locked --
+function TRM:updateLevelButtons(GUITable, MF)
+	for _, key in pairs(TRM.levels(MF)) do
+		local button = GUITable.vars["TRM.Level" .. key]
+		if button ~= nil and button.valid then
+			local status = TRM.levelStatus(MF, key)
+			local caption, tooltip = TRM.levelCaption(key), {"gui-description.MFLevelSwitchTT"}
+			local here = MF[key] == self.ent.surface
+			if here then tooltip = {"gui-description.MFLevelHere"} end
+			if status ~= nil then
+				caption = {"", SB.dot(status.level), caption}
+				if status.level == "off" then tooltip = status.reason elseif status.level ~= "good" then tooltip = {"", tooltip, "\n", status.reason} end
+			end
+			button.caption = caption
+			button.tooltip = tooltip
+			button.enabled = here == false and ANC.isFrozen(MF[key]) ~= true
+		end
+	end
+end
+
 -- Tooltip Infos: the Access Point view or the network inventory (Network Explorer function),
 -- plus the level switch (design document §21.12) --
 function TRM:getTooltipInfos(GUITable, mainFrame, justCreated)
@@ -530,14 +648,16 @@ function TRM:getTooltipInfos(GUITable, mainFrame, justCreated)
 	else
 		NAP.getTooltipInfos(self, GUITable, mainFrame, justCreated)
 	end
-	if justCreated ~= true then return end
 	local MF = getMFBySurface(self.ent.surface)
 	if MF == nil then return end
+	if justCreated ~= true then
+		self:updateLevelButtons(GUITable, MF)
+		return
+	end
 	local frame = GAPI.addFrame(GUITable, "", mainFrame, "vertical")
 	frame.style = "MFFrame1"
 	frame.style.vertically_stretchable = true
-	frame.style.minimal_width = 150
-	frame.style.left_margin = 3
+	frame.style.minimal_width = 170
 	frame.style.left_padding = 3
 	frame.style.right_padding = 3
 	-- Switch between the network view and the network inventory --
@@ -548,16 +668,12 @@ function TRM:getTooltipInfos(GUITable, mainFrame, justCreated)
 	viewButton.enabled = self:canShowInventory()
 	GAPI.addSubtitle(GUITable, "", frame, {"gui-description.MFLevelSwitch"})
 	for _, key in pairs(TRM.levels(MF)) do
-		local button = GAPI.addSimpleButton(GUITable, "T.R.M.Level" .. key, frame, TRM.levelCaption(key), {"gui-description.MFLevelSwitchTT"}, false, {ID=self.entID, key=key})
+		local button = GAPI.addSimpleButton(GUITable, "T.R.M.Level" .. key, frame, "", "", false, {ID=self.entID, key=key})
 		button.style.horizontally_stretchable = true
-		if MF[key] == self.ent.surface then
-			button.enabled = false
-			button.tooltip = {"gui-description.MFLevelHere"}
-		elseif ANC.isFrozen(MF[key]) then
-			button.enabled = false
-			button.tooltip = {"gui-description.AnchorLevelAtRest"}
-		end
+		button.style.horizontal_align = "left"
+		GUITable.vars["TRM.Level" .. key] = button
 	end
+	self:updateLevelButtons(GUITable, MF)
 	-- Fold the planet the Mobile Factory stands on into a new planet floor (design document §13.5) --
 	local planetName, reason = pocketFoldState(MF)
 	if planetName ~= nil then

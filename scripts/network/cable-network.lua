@@ -265,9 +265,17 @@ function CN.pocketCost(obj)
 		upkeep = def.upkeepPerMachine * CN.machineCount(obj)
 	end
 	local transfer = (obj.pocketTransfer or 0) * config.pocket.transferPerItem
+	local factor = CN.pocketCostFactor(obj.ent.force)
+	upkeep = upkeep * globalMultiplier("MF-pocket-upkeep-multiplier") * factor
+	transfer = transfer * globalMultiplier("MF-pocket-transfer-multiplier") * factor
+	-- For the window of the device: per second (= AP update), averaged over a few seconds --
+	local use = obj.pocketUse or {units=0, transfer=0}
+	use.units = use.units + ((obj.pocketTransfer or 0) - use.units) * 0.25
+	use.transfer = use.transfer + (transfer - use.transfer) * 0.25
+	use.upkeep = upkeep
+	obj.pocketUse = use
 	obj.pocketTransfer = 0
-	local cost = upkeep * globalMultiplier("MF-pocket-upkeep-multiplier") + transfer * globalMultiplier("MF-pocket-transfer-multiplier")
-	return cost * CN.pocketCostFactor(obj.ent.force)
+	return upkeep + transfer
 end
 
 -- Two cable colors connect if they are equal or one of them is neutral --
