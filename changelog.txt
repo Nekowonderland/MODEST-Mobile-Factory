@@ -1,4 +1,58 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.12.1
+Date: 29/12/2026
+  Major Features:
+    - Ported to Factorio 2.1
+    - MF_Base and Mobile_Factory_Graphics are now part of this mod and are no longer needed
+    - Cable Network: the Data Network is now reached through network cables with channels and bandwidth instead of the radius of the Network Access Point
+    - Every level of the Mobile Factory has a Mobile Factory Terminal: it connects power, circuit network and Data Network of all levels and is used to travel between them
+    - Added the Gun Deck: a level for turrets that defend the Mobile Factory from the inside, also while driving
+    - Added the Energy Deck: a level for power buildings
+    - Added the Dimensional Anchor: after its research the levels cost upkeep, paid with Quatron or Dimensional Crystals
+    - Added Planet Floors (Pocket Fold): extra factory floors with the properties of a planet
+    - Added the Process Line: a production chain of up to 50 identical machines per stage in one building
+    - Added the Dimensional Radar: explores the map around the Mobile Factory and scans it for resources
+    - Added the Build Laser and the Deconstruction Laser: build blueprints and remove structures outside with items from the Data Network
+  Features:
+    - Added Mini Access Points, Hubs, Mini Hubs, backbone cables and the Network Storage
+    - Data Assembler: the destination (network, inside, overflow, destroyed) and a maximum can be set for every product
+    - Data Assembler and Process Line: the order of the machines is their priority and can be changed
+    - Laboratories can be used inside the Data Assembler
+    - Added Crystallizer MK2 and MK3
+    - Pocket Expansion now has 5 levels
+    - Gun Deck: the options window can switch back to the old scripted shooting and place turrets on the outside
+    - The Data Network keeps the quality and the spoilage of items
+  Balancing:
+    - The Crystallizer and the Dimensional Furnace have module slots
+  Gui:
+    - New windows for the Data Assembler, Process Line, Access Points, Hubs, Terminals, Matter Interactor, Fluid Interactor and Dimensional Anchor
+    - The new windows show the state of the network, Quatron and energy, and the reason if something does not work
+    - Dimensional Anchor: the most important level is now on top, the lowest one rests first
+    - The Terminal shows how long the Quatron of the Mobile Factory lasts
+  Changes:
+    - The old wireless Data Network can be switched on again with a startup setting
+    - The Terminal of the Control Room supplies the Access Points there with Quatron from the Internal Quatron Cube
+    - Gun Deck: turrets respect their priority list
+  Compatibility:
+    - Sand of Angel's Refining, Crushing Industry, Bob's mods and Krastorio 2 can be used for Liquid Quatron 3 and Silicon
+    - The Gun Deck supports the turrets of other mods
+  Bugfixes:
+    - Placing a refused Mobile Factory no longer deletes the item
+    - The equipment grid is kept when the Mobile Factory is picked up or refused
+    - Fixed blueprints of a Data Assembler with a running furnace, missing machines and modules are filled in later
+    - Changing a recipe or removing a machine of a Data Assembler returns the ingredients inside
+    - Machines and modules keep their quality when they are installed in a Data Assembler
+    - Fluid Interactor: an empty tank can be selected as target
+    - Matter Interactor: the target can be set back to the whole network
+    - Added a missing name and description in the mod settings
+---------------------------------------------------------------------------------------------------
+Version: 0.12.0
+Date: 26/04/2026
+  Major Features:
+    - Ported to Factorio 2.0
+  Changes:
+    - The Basic Solar Panel is now unlocked by the Solar Energy research
+---------------------------------------------------------------------------------------------------
 Version: 0.11.4
 Date: 06/05/2021
   Bugfixes:
