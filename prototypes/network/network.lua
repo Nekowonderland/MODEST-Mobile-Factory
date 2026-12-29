@@ -519,7 +519,7 @@ end
 
 -- Expansion: more Data Assembler machine slots --
 local ex = config.pocketExpansion
-local exCosts = {{25, 200, 1, {"DataAssembler", "MFNetworkUplink"}}, {45, 400, 3, {"MFNetworkAdvanced"}}}
+local exCosts = {{25, 200, 1, {"DataAssembler", "MFNetworkUplink"}}, {45, 400, 3, {"MFNetworkAdvanced"}}, {60, 500, 4, {}}, {80, 650, 5, {}}, {100, 800, 6, {}}}
 for level = 1, ex.levels do
 	local c = exCosts[math.min(level, #exCosts)]
 	local prereq = table.deepcopy(c[4])

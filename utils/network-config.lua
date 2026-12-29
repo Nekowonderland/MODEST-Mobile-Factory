@@ -94,8 +94,8 @@ _mfNetworkConfig.pocket = {
 _mfNetworkConfig.pocketStabilization = {prefix="MFPocketStabilization", reduction={0.15, 0.30, 0.45, 0.60}}
 -- Throughput: device and uplink bandwidth bonus per level --
 _mfNetworkConfig.pocketThroughput = {prefix="MFPocketThroughput", levels=3, bonus=0.25}
--- Expansion: more Data Assembler machine slots per level (startup setting MF-da-slot-count + this, max 20) --
-_mfNetworkConfig.pocketExpansion = {prefix="MFPocketExpansion", levels=2, slots=2}
+-- Expansion: more Data Assembler machine slots and Process Line stages per level (startup setting MF-da-slot-count + this, max 20) --
+_mfNetworkConfig.pocketExpansion = {prefix="MFPocketExpansion", levels=5, slots=2}
 
 -- PROCESS LINE (scripts/objects/process-line.lua) --
 -- stages: recipe stages (+ Pocket Expansion), baseCount: machines per stage without research, --
