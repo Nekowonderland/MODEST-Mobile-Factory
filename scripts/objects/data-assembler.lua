@@ -192,12 +192,21 @@ function DA:createHiddenSurface()
 
     self.hiddenSurface = surface
     self:syncSurfaceProperties()
+    self:hideFromSurfaceList()
 
     -- Ensure all slot table entries exist
     for i = 1, self:slotCount() do
         if self.slots[i] == nil then
             self.slots[i] = DA.newSlot(i)
         end
+    end
+end
+
+-- Keep the hidden sub-surface out of the surface list of the map (saved per force) --
+function DA:hideFromSurfaceList()
+    if self.hiddenSurface == nil or not self.hiddenSurface.valid then return end
+    for _, force in pairs(game.forces) do
+        if not force.get_surface_hidden(self.hiddenSurface) then force.set_surface_hidden(self.hiddenSurface, true) end
     end
 end
 
@@ -303,7 +312,12 @@ function DA:update()
         end
         self:updatePowerLink()
         self:syncSurfaceProperties()
+        self:hideFromSurfaceList()
         if self.isLine then self:lineCompleteUpdate() end
+        -- Machines and modules of a blueprint that were missing (scripts/objects/slot-plan.lua) --
+        self:repairSlotKeys()
+        local planNet = self.active and CN.view(self) or nil
+        if planNet ~= nil then self:fillPlans(DA.networkSource(planNet)) end
     end
 
     -- Pollution: send it one level up, same rhythm/pattern as MF:updatePollution()
@@ -448,8 +462,12 @@ end
 --   auto     = the other machines of this DA first, the rest into the network (default)
 --   internal = stays in the DA, the machine waits if nobody needs it
 --   network  = always into the network, never to the other machines
+--   overflow = like auto, but what exceeds the Max of the product in the network is destroyed
 --   void     = destroyed (costs Quatron, _mfNetworkConfig.pocket.voidFactor)
-DA.productModes = {"auto", "internal", "network", "void"}
+-- Max (DA.productLimit) = stock of the product in the network: auto and network stop the machine
+-- there, overflow keeps it running. Products that never reach the network have none.
+DA.productModes = {"auto", "internal", "network", "overflow", "void"}
+DA.modesWithLimit = {auto=true, network=true, overflow=true}
 
 -- outputMode is the old "Internal only" switch of the whole slot (old saves and blueprints) --
 function DA.productMode(slot, name)
@@ -478,6 +496,35 @@ function DA:setProductMode(slot, name, mode)
         slot.outputMode = nil
     end
     slot.productModes[name] = mode ~= "auto" and mode or nil
+end
+
+-- slot.limit is the old Max of the whole slot (old saves and blueprints): it counted the first --
+-- item product, or the first fluid of a recipe without items --
+local function oldLimitProduct(recipe)
+    local fluid = nil
+    for _, product in pairs(recipe and recipe.products or {}) do
+        if product.type == "item" then return product.name end
+        if product.type == "fluid" and fluid == nil then fluid = product.name end
+    end
+    return fluid
+end
+
+-- Max of a product, nil = no limit --
+function DA.productLimit(slot, name, recipe)
+    local limit = slot.limits and slot.limits[name]
+    if limit == nil and slot.limit ~= nil and oldLimitProduct(recipe) == name then limit = slot.limit end
+    return limit ~= nil and limit > 0 and limit or nil
+end
+
+function DA:setProductLimit(slot, name, value)
+    slot.limits = slot.limits or {}
+    -- Move the old Max to its product first --
+    local oldName = slot.limit ~= nil and oldLimitProduct(DA.slotRecipePrototype(slot)) or nil
+    if oldName ~= nil then
+        slot.limits[oldName] = slot.limits[oldName] or slot.limit
+        slot.limit = nil
+    end
+    slot.limits[name] = value ~= nil and value > 0 and math.floor(value) or nil
 end
 
 function DA.countProduced(slot, name, amount)
@@ -562,6 +609,8 @@ function DA:takeOutMachines(slot, player)
     slot.producedCounts = {}
     slot.fuelFilter = nil
     slot.resourceFilter = nil
+    -- Taken out by hand: a plan would only bring it back --
+    slot.plan = nil
 end
 
 -- Change the recipe. The ingredients of the old one go to the Data Network, modules the new --
@@ -751,12 +800,21 @@ end
 function DA:processSlotOutput(slot, net)
     local outInv = DA.outputInv(slot.assemblerEnt)
     if outInv == nil then return end
+    local recipe = slot.limit ~= nil and DA.slotRecipePrototype(slot) or nil
     for i = 1, #outInv do
         local stack = outInv[i]
         if stack.valid_for_read then
             local quality, spoil = IS.stackInfos(stack)
             local mode = DA.productMode(slot, stack.name)
-            if mode == "void" then
+            local limit = mode == "overflow" and DA.productLimit(slot, stack.name, recipe) or nil
+            local excess = limit ~= nil and stack.count - math.max(0, limit - net:hasItem(stack.name, quality)) or 0
+            if excess > 0 and excess < stack.count then
+                DA.countProduced(slot, stack.name, excess)
+                self:payVoid(excess)
+                stack.count = stack.count - excess
+                excess = 0
+            end
+            if mode == "void" or excess > 0 then
                 DA.countProduced(slot, stack.name, stack.count)
                 self:payVoid(stack.count)
                 stack.clear()
@@ -781,25 +839,21 @@ function DA:processSlotOutput(slot, net)
 end
 
 -- Pull item ingredients from DataNetwork into assembler input inventory --
--- Check whether the slot's configured Limit has been reached, based on the recipe's
--- primary product currently held in the DataNetwork. Prefers the first item product
--- (matches the original item-only behavior); falls back to the first fluid product
--- for fluid-output recipes (e.g. smelting ore into molten metal), which previously
--- had no limit check at all - the item-only loop just never found anything to test.
+-- Check whether the Max of a product has been reached in the network. One product at its Max is
+-- enough to stop the machine; "overflow" products never stop it (the rest is destroyed).
 function DA:slotLimitReached(slot, recipe, net)
-    if not (slot.limit and slot.limit > 0) or recipe == nil then return false end
+    if recipe == nil or (slot.limit == nil and slot.limits == nil) then return false end
     -- The buffer of a Process Line is no stock: the limit counts what the network holds --
     net = net ~= nil and net.limitNet or net or self.dataNetwork
-    local fluidProduct = nil
     for _, product in pairs(recipe.products) do
-        if product.type == "item" then
-            return net:hasItem(product.name) >= slot.limit
-        elseif product.type == "fluid" and fluidProduct == nil then
-            fluidProduct = product.name
+        local limit = product.name ~= nil and DA.productLimit(slot, product.name, recipe) or nil
+        if limit ~= nil then
+            local mode = DA.productMode(slot, product.name)
+            if mode == "auto" or mode == "network" then
+                local stock = product.type == "fluid" and net:hasFluid(product.name) or net:hasItem(product.name)
+                if stock >= limit then return true end
+            end
         end
-    end
-    if fluidProduct ~= nil then
-        return net:hasFluid(fluidProduct) >= slot.limit
     end
     return false
 end
@@ -1035,7 +1089,16 @@ function DA:drainSlotFluids(slot, net)
         local fluid = FB.get(ent, i)
         if fluid ~= nil and fluid.amount > 0 and products[fluid.name] == true then
             local mode = DA.productMode(slot, fluid.name)
-            if mode == "void" then
+            local limit = mode == "overflow" and DA.productLimit(slot, fluid.name, recipe) or nil
+            local excess = limit ~= nil and fluid.amount - math.max(0, limit - net:hasFluid(fluid.name)) or 0
+            if excess > 0 and excess < fluid.amount then
+                DA.countProduced(slot, fluid.name, excess)
+                self:payVoid(excess / _mfNetworkConfig.fluidPerUnit)
+                fluid.amount = fluid.amount - excess
+                FB.set(ent, i, fluid)
+                excess = 0
+            end
+            if mode == "void" or excess > 0 then
                 DA.countProduced(slot, fluid.name, fluid.amount)
                 self:payVoid(fluid.amount / _mfNetworkConfig.fluidPerUnit)
                 FB.set(ent, i, nil)
@@ -1089,7 +1152,18 @@ function DA:installAssembler(slotIndex, player)
 
     -- Install: take assembler from player cursor
     local cursor = player.cursor_stack
-    if cursor == nil or not cursor.valid_for_read then return end
+    if cursor == nil or not cursor.valid_for_read then
+        -- An empty hand on a planned slot cancels the plan --
+        slot.plan = nil
+        return
+    end
+    -- A planned slot: this machine brings its recipe and settings along --
+    if slot.plan ~= nil and slot.plan.item == cursor.name and slot.plan.quality == cursor.quality.name then
+        if self:createPlannedMachine(slot) then
+            cursor.count = cursor.count - 1
+            return
+        end
+    end
     if not DA.isAssemblerItem(cursor.name) then
         player.print({"gui-description.DAWrongAssembler"})
         return
@@ -1111,6 +1185,7 @@ function DA:installAssembler(slotIndex, player)
         create_build_effect_smoke = false,
     }
     if newEnt then
+        slot.plan = nil
         slot.assemblerItemName = cursor.name
         slot.assemblerEnt = newEnt
         cursor.count = cursor.count - 1
@@ -1139,6 +1214,8 @@ function DA:installModule(slotIndex, moduleSlotIndex, player)
             local inserted = modInv.insert{name=cursor.name, count=1, quality=cursor.quality}
             if inserted > 0 then cursor.count = cursor.count - 1 end
         end
+    else
+        slot.plan = nil
     end
 end
 
@@ -1268,8 +1345,10 @@ function DA:validate()
         -- Migrate from the old single-scalar producedCount to a per-item/fluid breakdown
         if slot.producedCounts == nil then slot.producedCounts = {} end
         -- Products of removed mods --
-        for name, _ in pairs(slot.productModes or {}) do
-            if prototypes.item[name] == nil and prototypes.fluid[name] == nil then slot.productModes[name] = nil end
+        for _, list in pairs({slot.productModes or {}, slot.limits or {}}) do
+            for name, _ in pairs(list) do
+                if prototypes.item[name] == nil and prototypes.fluid[name] == nil then list[name] = nil end
+            end
         end
     end
     if self.isLine then self:validateLine() end
@@ -1289,6 +1368,24 @@ function DA:getSlotUPM(slot)
         end
     end
     return math.floor(craftsPerMin * outputAmount * 10) / 10
+end
+
+-- Productivity of a machine for a recipe: modules + recipe research, capped by the recipe --
+local function productivity(ent, recipe)
+    local forceRecipe = ent.force.recipes[recipe.name]
+    local proto = prototypes.recipe[recipe.name]
+    local bonus = ent.productivity_bonus + (forceRecipe ~= nil and forceRecipe.productivity_bonus or 0)
+    return math.max(0, math.min(bonus, proto and proto.maximum_productivity or bonus))
+end
+
+-- Average amount of a product per craft: probability, random amount and productivity included --
+local function averageAmount(product, bonus)
+    local amount = product.amount or (((product.amount_min or 0) + (product.amount_max or 0)) / 2)
+    local ignored = math.min(amount, product.ignored_by_productivity or 0)
+    amount = amount + (product.extra_count_fraction or 0)
+    local shared = product.shared_probability
+    local chance = (product.independent_probability or 1) * (shared ~= nil and (shared.max or 1) - (shared.min or 0) or 1)
+    return chance * (amount + bonus * (amount - ignored))
 end
 
 -- Compute the Input/Output breakdown for a slot: one entry per ingredient/product with a
@@ -1330,38 +1427,41 @@ function DA:getSlotIOInfo(slot)
         if slot.resourceFilter ~= nil then
             local inputInv = DA.inputInv(slot.assemblerEnt)
             local buffer = inputInv and inputInv.get_item_count(slot.resourceFilter) or 0
-            local rate = 0
+            local rate, exact = 0, 0
             if recipe ~= nil then
                 for _, ingredient in pairs(recipe.ingredients) do
                     if ingredient.type == "item" and ingredient.name == slot.resourceFilter then
-                        rate = math.floor(craftsPerMin * ingredient.amount * 10) / 10
+                        exact = craftsPerMin * ingredient.amount
+                        rate = math.floor(exact * 10) / 10
                         break
                     end
                 end
             end
-            table.insert(inputs, {type="item", name=slot.resourceFilter, rate=rate, amount=buffer})
+            table.insert(inputs, {type="item", name=slot.resourceFilter, rate=rate, exact=exact, amount=buffer})
         end
     elseif recipe ~= nil then
         local inputInv = DA.inputInv(slot.assemblerEnt)
         for _, ingredient in pairs(recipe.ingredients) do
-            local rate = math.floor(craftsPerMin * ingredient.amount * 10) / 10
+            local exact = craftsPerMin * ingredient.amount
+            local rate = math.floor(exact * 10) / 10
             if ingredient.type == "item" then
                 local buffer = inputInv and inputInv.get_item_count(ingredient.name) or 0
-                table.insert(inputs, {type="item", name=ingredient.name, rate=rate, amount=buffer})
+                table.insert(inputs, {type="item", name=ingredient.name, rate=rate, exact=exact, amount=buffer})
             elseif ingredient.type == "fluid" then
                 local buffer = slot.assemblerEnt.get_fluid_count(ingredient.name)
-                table.insert(inputs, {type="fluid", name=ingredient.name, rate=rate, amount=buffer})
+                table.insert(inputs, {type="fluid", name=ingredient.name, rate=rate, exact=exact, amount=buffer})
             end
         end
     end
 
     -- Outputs --
     if recipe ~= nil then
+        local bonus = productivity(slot.assemblerEnt, recipe)
         for _, product in pairs(recipe.products) do
-            local amount = product.amount or ((product.amount_min + product.amount_max) / 2)
-            local rate = math.floor(craftsPerMin * amount * 10) / 10
+            local exact = craftsPerMin * averageAmount(product, bonus)
+            local rate = math.floor(exact * 10) / 10
             local total = (slot.producedCounts and slot.producedCounts[product.name]) or 0
-            table.insert(outputs, {type=product.type, name=product.name, rate=rate, amount=total})
+            table.insert(outputs, {type=product.type, name=product.name, rate=rate, exact=exact, amount=total})
         end
     end
 
@@ -1504,6 +1604,7 @@ local _mfSlotStatusMap = {
 -- Get slot status text and color --
 function DA:getSlotStatus(slot)
     if slot.assemblerEnt == nil or not slot.assemblerEnt.valid then
+        if slot.plan ~= nil then return {"gui-description.DAPlanned"}, _mfYellow, {"gui-description.DAPlannedTT"} end
         return "No Assembler", _mfRed
     end
     if slot.assemblerEnt.type == "lab" then
@@ -1545,6 +1646,14 @@ function DA:getSlotStatus(slot)
     return {"gui-description.Running"}, _mfGreen
 end
 
+-- Height of the scrolling columns: the centered window must leave the quickbar free on every --
+-- resolution and interface scale (the player needs it to grab machines) --
+function DA.contentHeight(MFPlayer)
+    local player = MFPlayer ~= nil and MFPlayer.ent or nil
+    if player == nil or player.valid == false then return 460 end
+    return math.max(220, math.min(460, math.floor(player.display_resolution.height / player.display_scale) - 370))
+end
+
 -- Tooltip GUI --
 function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 
@@ -1554,6 +1663,8 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 
         GUITable.vars.GUITitle.caption = {self.isLine and "entity-name.MFProcessLine" or "gui-description.DataAssembler"}
         GUITable.vars.DA = self
+
+        local height = DA.contentHeight(GUITable.MFPlayer)
 
         -- Slots frame
         local slotsFrame = GAPI.addFrame(GUITable, "DASlotsFrame", mainFrame, "vertical", true)
@@ -1567,8 +1678,9 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
         GAPI.addSubtitle(GUITable, "", slotsFrame, {self.isLine and "gui-description.PLStages" or "gui-description.Assembler"})
 
         local slotsScrollPane = GAPI.addScrollPane(GUITable, "", slotsFrame)
-        slotsScrollPane.style.minimal_height = 400
-        slotsScrollPane.style.minimal_width = 380
+        slotsScrollPane.style.minimal_height = math.min(400, height)
+        slotsScrollPane.style.maximal_height = height
+        slotsScrollPane.style.minimal_width = 480
         slotsScrollPane.style.vertically_stretchable = true
         slotsScrollPane.style.bottom_margin = 3
 
@@ -1582,20 +1694,12 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
         infoFrame.style.right_padding = 3
         infoFrame.style.minimal_width = 200
 
-        GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.Information"})
-        if self.isLine then
-            self:createLineInfos(GUITable, infoFrame)
-        else
-            GAPI.addLabel(GUITable, "", infoFrame, "Click empty assembler slot with assembler in hand to install.", _mfWhite)
-            GAPI.addLabel(GUITable, "", infoFrame, "Click filled slot to remove assembler.", _mfWhite)
-            GAPI.addLabel(GUITable, "", infoFrame, "Select recipe via the recipe picker per slot.", _mfWhite)
-            GAPI.addLabel(GUITable, "", infoFrame, "Select fuel via the fuel picker for burner-based assemblers.", _mfWhite)
-            GAPI.addLabel(GUITable, "", infoFrame, "Click module slot to swap with cursor item.", _mfWhite)
-        end
+        -- Tabs instead of one long column --
+        local networkParent, infoParent = self:createTabs(GUITable, infoFrame, height)
 
         -- Display icon: player-chosen alt-mode icon shown above the DA entity
-        GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.DisplayIcon"})
-        local iconRow = GAPI.addFlow(GUITable, "", infoFrame, "horizontal", false)
+        GAPI.addSubtitle(GUITable, "", infoParent, {"gui-description.DisplayIcon"})
+        local iconRow = GAPI.addFlow(GUITable, "", infoParent, "horizontal", false)
         GAPI.addLabel(GUITable, "", iconRow, "Icon: ", _mfWhite)
         local productIconFilter = GAPI.addFilter(GUITable, "D.A.ProductIcon", iconRow, "Icon shown above the DA in alt-mode", false, "signal", 32, {ID=self.entID})
         productIconFilter.elem_filters = {{filter="type", type="item"}, {filter="type", type="fluid", mode="or"}}
@@ -1603,27 +1707,30 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 
         -- Network I/O: what the machines need at full speed and which cable carries it (cable mode) --
         if CN.legacy() == false then
-            GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.DANetIO"})
+            GAPI.addSubtitle(GUITable, "", networkParent, {"gui-description.DANetIO"})
             for _, name in pairs({"DA.IOTotal", "DA.IOInternal", "DA.IOChannels", "DA.IOCurrent", "DA.IOCable"}) do
-                GAPI.addLabel(GUITable, name, infoFrame, "", _mfOrange, {"gui-description.DANetIOTT"}, true)
+                GAPI.addLabel(GUITable, name, networkParent, "", _mfOrange, {"gui-description.DANetIOTT"}, true).style.single_line = false
             end
         end
 
         -- Electricity section (saved for update path)
-        GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.Energy"})
-        GAPI.addLabel(GUITable, "DA.ElecLabel", infoFrame, "", _mfOrange, nil, true)
-        GAPI.addProgressBar(GUITable, "DA.ElecBar", infoFrame, "", "", true, _mfGreen, 0, 180)
-        GAPI.addLabel(GUITable, "DA.AccLabel", infoFrame, "", _mfOrange, nil, true)
-        GAPI.addProgressBar(GUITable, "DA.AccBar", infoFrame, "", "", true, _mfGreen, 0, 180)
+        GAPI.addSubtitle(GUITable, "", networkParent, {"gui-description.Energy"})
+        GAPI.addLabel(GUITable, "DA.ElecLabel", networkParent, "", _mfOrange, nil, true)
+        GAPI.addProgressBar(GUITable, "DA.ElecBar", networkParent, "", "", true, _mfGreen, 0, 180)
+        GAPI.addLabel(GUITable, "DA.AccLabel", networkParent, "", _mfOrange, nil, true)
+        GAPI.addProgressBar(GUITable, "DA.AccBar", networkParent, "", "", true, _mfGreen, 0, 180)
 
     end
 
     local slotsTable = GUITable.vars.DASlotsTable
-    local fullRebuild = justCreated or GUITable.vars.DADirty
+    -- planRevision: machines of a blueprint plan arrived --
+    local fullRebuild = justCreated or GUITable.vars.DADirty or GUITable.vars["DA.PlanRevision"] ~= self.planRevision
+    GUITable.vars["DA.PlanRevision"] = self.planRevision
     GUITable.vars.DADirty = nil
 
     self:updateNetworkIOLabels(GUITable)
-    if self.isLine then self:updateLineInfos(GUITable) end
+    self:updateBalance(GUITable)
+    if self.isLine then self:updateBufferInfos(GUITable) end
 
     -- Always update electricity display (MF internal energy)
     local iec = self.MF and self.MF.internalEnergyObj
@@ -1681,6 +1788,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
                     GUITable.vars[labelKey].style.font_color = color
                     GUITable.vars[labelKey].tooltip = tooltip or ""
                 end
+                self:updatePlanLabel(GUITable, slot, i)
                 local barKey = "D.A.ProgressBar_" .. i
                 if GUITable.vars[barKey] and GUITable.vars[barKey].valid then
                     local ent = slot.assemblerEnt
@@ -1715,8 +1823,8 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
 
     -- Assembler button (click = install from cursor / remove existing)
     local hasAssembler = slot.assemblerEnt ~= nil and slot.assemblerEnt.valid
-    local assemblerSprite = hasAssembler and ("item/" .. slot.assemblerItemName) or "utility/empty_module_slot"
-    local assemblerTT = self.isLine and self:lineMachineTooltip(slot) or hasAssembler and {"", "[item=" .. slot.assemblerItemName .. "] ", slot.assemblerItemName, "\n(Click to remove)"} or "Click with assembler in hand to install"
+    local assemblerSprite = hasAssembler and ("item/" .. slot.assemblerItemName) or slot.plan and prototypes.item[slot.plan.item] and ("item/" .. slot.plan.item) or "utility/empty_module_slot"
+    local assemblerTT = self.isLine and self:lineMachineTooltip(slot) or hasAssembler and {"", "[item=" .. slot.assemblerItemName .. "] ", slot.assemblerItemName, "\n(Click to remove)"} or slot.plan and {"gui-description.DAPlannedTT"} or "Click with assembler in hand to install"
     local assemblerBtn = GAPI.addButton(GUITable, "D.A.AssemblerSlotBtn_" .. slotIndex, cardFrame, assemblerSprite, assemblerSprite, assemblerTT, 50, false, true, self.isLine and slot.count or nil, hasAssembler and "MF_Fake_Button_Green" or "MF_Fake_Button_Red", {ID=self.entID, slotIndex=slotIndex})
 
     -- Info column
@@ -1726,6 +1834,8 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
     -- Resource choose-elem-button (furnace: no recipe picker needed, Factorio auto-detects
     -- the recipe from whatever raw resource item is fed in, same as vanilla furnace UX)
     local recipeRow = GAPI.addFlow(GUITable, "", infoFlow, "horizontal", false)
+    recipeRow.style.vertical_align = "center"
+    recipeRow.style.horizontally_stretchable = true
     local isFurnace = hasAssembler and slot.assemblerEnt.type == "furnace"
     local isLab = hasAssembler and slot.assemblerEnt.type == "lab"
     if isLab then
@@ -1743,6 +1853,7 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
         local recipeFilter = GAPI.addFilter(GUITable, recipeFilterName, recipeRow, "Select recipe", false, "recipe", 32, {ID=self.entID, slotIndex=slotIndex})
         recipeFilter.locked = not hasAssembler
         if recipe then recipeFilter.elem_value = recipe.name end
+        if not hasAssembler and slot.plan and slot.plan.recipe and prototypes.recipe[slot.plan.recipe] then recipeFilter.elem_value = slot.plan.recipe end
         -- Only show recipes the player's force has unlocked, in categories this assembler can craft
         if hasAssembler then
             local cats = {}
@@ -1783,9 +1894,22 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
         end
     end
 
+    -- Progress bar next to the recipe (saved for lightweight updates)
+    if hasAssembler then
+        local progress = isLab and (slot.assemblerEnt.force.research_progress or 0) or (slot.assemblerEnt.crafting_progress or 0)
+        local barColor = self.active and _mfGreen or _mfRed
+        local bar = GAPI.addProgressBar(GUITable, "D.A.ProgressBar_" .. slotIndex, recipeRow, "", "", true, barColor, progress)
+        bar.style.horizontally_stretchable = true
+        bar.style.minimal_width = 150
+    end
+
     -- Status label (saved for lightweight updates)
     local status, color, tooltip = self:getSlotStatus(slot)
     GAPI.addLabel(GUITable, "D.A.StatusLabel_" .. slotIndex, infoFlow, status, color, tooltip, true)
+    local planLabel = GAPI.addLabel(GUITable, "D.A.PlanLabel_" .. slotIndex, infoFlow, "", _mfYellow, {"gui-description.DAMissingTT"}, true)
+    planLabel.style.single_line = false
+    planLabel.style.maximal_width = 380
+    self:updatePlanLabel(GUITable, slot, slotIndex)
 
     -- Input/Output breakdown, two columns (rebuilt on every refresh, see updateSlotIOColumns -
     -- the ingredient/product list itself can change whenever the recipe/resource changes)
@@ -1796,12 +1920,6 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
     outputColumn.style.minimal_width = 150
     self:updateSlotIOColumns(GUITable, slot, slotIndex)
 
-    -- Limit row (not for labs: they produce nothing)
-    local limitRow = GAPI.addFlow(GUITable, "", infoFlow, "horizontal", false)
-    limitRow.visible = not isLab
-    GAPI.addLabel(GUITable, "", limitRow, "Max: ", _mfWhite)
-    local limitField = GAPI.addTextField(GUITable, "D.A.LimitField_" .. slotIndex, limitRow, slot.limit and tostring(slot.limit) or "", "Stoppe Produktion wenn DataNetwork >= X enthält (leer = unbegrenzt)", false, true, false, false, false, {ID=self.entID, slotIndex=slotIndex})
-    limitField.style.width = 80
     -- Destination of every product --
     local recipe = DA.slotRecipePrototype(slot)
     for k, product in pairs(recipe and recipe.products or {}) do
@@ -1810,21 +1928,24 @@ function DA:createSlotCard(GUITable, parent, slot, slotIndex)
             row.style.vertical_align = "center"
             GAPI.addLabel(GUITable, "", row, {"", "[" .. product.type .. "=" .. product.name .. "] →"}, _mfWhite, {"gui-description.DAModeTT"})
             local items, selected = {}, 1
+            local current = DA.productMode(slot, product.name)
             for index, mode in ipairs(DA.productModes) do
                 items[index] = {"gui-description.DAMode-" .. mode}
-                if DA.productMode(slot, product.name) == mode then selected = index end
+                if current == mode then selected = index end
             end
-            GAPI.addDropDown(GUITable, "D.A.ProductMode_" .. slotIndex .. "_" .. k, row, items, selected, false, {"gui-description.DAModeTT"}, {ID=self.entID, slotIndex=slotIndex, product=product.name})
+            local tags = {ID=self.entID, slotIndex=slotIndex, product=product.name}
+            local dropDown = GAPI.addDropDown(GUITable, "D.A.ProductMode_" .. slotIndex .. "_" .. k, row, items, selected, false, {"gui-description.DAModeTT"}, tags)
+            dropDown.style.maximal_width = 240
+            dropDown.style.width = 240
+            -- Max, only for products that go into the network (see D.A.ProductMode_ in DA.interaction) --
+            local maxFlow = GAPI.addFlow(GUITable, "MaxFlow", row, "horizontal", false)
+            maxFlow.style.vertical_align = "center"
+            maxFlow.visible = DA.modesWithLimit[current] == true
+            GAPI.addLabel(GUITable, "", maxFlow, "Max: ", _mfWhite, {"gui-description.DAMaxTT"})
+            local limit = DA.productLimit(slot, product.name, recipe)
+            local limitField = GAPI.addTextField(GUITable, "D.A.LimitField_" .. slotIndex .. "_" .. k, maxFlow, limit and tostring(limit) or "", {"gui-description.DAMaxTT"}, false, true, false, false, false, tags)
+            limitField.style.width = 70
         end
-    end
-
-    -- Progress bar (saved for lightweight updates)
-    if hasAssembler then
-        local progress = isLab and (slot.assemblerEnt.force.research_progress or 0) or (slot.assemblerEnt.crafting_progress or 0)
-        local barColor = self.active and _mfGreen or _mfRed
-        local bar = GAPI.addProgressBar(GUITable, "D.A.ProgressBar_" .. slotIndex, infoFlow, "", "", true, barColor, progress)
-        bar.style.horizontally_stretchable = true
-        bar.style.minimal_width = 150
     end
 
     -- Module slots
@@ -1906,6 +2027,8 @@ function DA.interaction(event, MFPlayer)
         local mode = DA.productModes[event.element.selected_index]
         if slot == nil or mode == nil or DA.productMode(slot, event.element.tags.product) == mode then return end
         obj:setProductMode(slot, event.element.tags.product, mode)
+        local maxFlow = event.element.parent["MaxFlow"]
+        if maxFlow ~= nil then maxFlow.visible = DA.modesWithLimit[mode] == true end
         return
     end
 
@@ -1917,7 +2040,7 @@ function DA.interaction(event, MFPlayer)
         return
     end
 
-    -- Limit textfield: update slot.limit immediately (no GUI rebuild while typing)
+    -- Limit textfield: Max of a product, immediately (no GUI rebuild while typing)
     if string.find(event.element.name, "D.A.LimitField_", 1, true) then
         local objID = event.element.tags.ID
         local slotIndex = event.element.tags.slotIndex
@@ -1925,8 +2048,7 @@ function DA.interaction(event, MFPlayer)
         if valid(obj) == false then return end
         local slot = obj.slots and obj.slots[slotIndex]
         if slot == nil then return end
-        local val = tonumber(event.element.text)
-        slot.limit = (val and val > 0) and math.floor(val) or nil
+        obj:setProductLimit(slot, event.element.tags.product, tonumber(event.element.text))
         return
     end
 
@@ -2032,6 +2154,7 @@ function DA:settingsToBlueprintTags()
                 recipe = recipe and recipe.name or nil,
                 modules = modules,
                 limit = slot.limit,
+                limits = slot.limits,
                 outputMode = slot.outputMode,
                 productModes = slot.productModes,
                 count = slot.count,
@@ -2040,6 +2163,15 @@ function DA:settingsToBlueprintTags()
                 fuelFilter = slot.fuelFilter,
                 resourceFilter = slot.resourceFilter,
             }
+            -- Machines and modules that are still on their way belong to the blueprint too --
+            if slot.plan ~= nil then
+                if self.isLine then slotData[i].count = math.max(slot.count or 1, slot.plan.count) end
+                for mi, module in pairs(slot.plan.modules) do
+                    if modules[mi] == nil then modules[mi], moduleQualities[mi] = module.name, module.quality end
+                end
+            end
+        elseif slot.plan ~= nil then
+            slotData[i] = DA.planToTags(slot.plan)
         end
     end
     tags["daSlots"] = slotData
@@ -2048,13 +2180,19 @@ function DA:settingsToBlueprintTags()
     return tags
 end
 
--- Product destinations out of the blueprint data of a slot --
+-- Product destinations and limits out of the blueprint data of a slot --
 function DA.readProductModes(slot, slotData)
     if slotData.outputMode == "internal" then slot.outputMode = "internal" end
     for name, mode in pairs(slotData.productModes or {}) do
         if prototypes.item[name] ~= nil or prototypes.fluid[name] ~= nil then
             slot.productModes = slot.productModes or {}
             slot.productModes[name] = mode
+        end
+    end
+    for name, limit in pairs(slotData.limits or {}) do
+        if prototypes.item[name] ~= nil or prototypes.fluid[name] ~= nil then
+            slot.limits = slot.limits or {}
+            slot.limits[name] = limit
         end
     end
 end
@@ -2069,59 +2207,5 @@ function DA:blueprintTagsToSettings(tags)
         self:createHiddenSurface()
     end
     local player = self.player and game.players[self.player]
-    if self.isLine then
-        self:lineFromBlueprint(tags, player)
-        return
-    end
-    for i, slotData in pairs(tags["daSlots"]) do
-        local slot = self.slots and self.slots[i]
-        if slot == nil then
-            self.slots[i] = DA.newSlot(i)
-            slot = self.slots[i]
-        end
-        if slotData.assemblerItemName then
-            -- Consume assembler item from player inventory; skip slot if not available
-            if player and player.valid then
-                if player.get_item_count(slotData.assemblerItemName) <= 0 then
-                    goto continueSlot
-                end
-                player.remove_item{name=slotData.assemblerItemName, count=1}
-            end
-            local proto = prototypes.item[slotData.assemblerItemName]
-            local entityName = proto and proto.place_result and proto.place_result.name
-            if entityName then
-                if slot.assemblerEnt and slot.assemblerEnt.valid then slot.assemblerEnt.destroy() end
-                slot.assemblerEnt = self.hiddenSurface.create_entity{name=entityName, position=slot.position, force=self.ent.force, create_build_effect_smoke=false}
-                slot.assemblerItemName = slotData.assemblerItemName
-                if slot.assemblerEnt and slotData.recipe and slot.assemblerEnt.type ~= "furnace" then
-                    slot.assemblerEnt.set_recipe(slotData.recipe)
-                end
-                if slot.assemblerEnt and slotData.modules then
-                    local modInv = DA.moduleInv(slot.assemblerEnt)
-                    if modInv then
-                        for mi, modName in pairs(slotData.modules) do
-                            if mi <= #modInv and prototypes.item[modName] then
-                                -- Consume module from player if possible
-                                if player and player.valid and player.get_item_count(modName) > 0 then
-                                    player.remove_item{name=modName, count=1}
-                                    modInv.insert{name=modName, count=1}
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        if slotData.limit and slotData.limit > 0 then
-            slot.limit = slotData.limit
-        end
-        DA.readProductModes(slot, slotData)
-        if slotData.fuelFilter and prototypes.item[slotData.fuelFilter] then
-            slot.fuelFilter = slotData.fuelFilter
-        end
-        if slotData.resourceFilter and prototypes.item[slotData.resourceFilter] then
-            slot.resourceFilter = slotData.resourceFilter
-        end
-        ::continueSlot::
-    end
+    self:slotsFromBlueprint(tags, player)
 end

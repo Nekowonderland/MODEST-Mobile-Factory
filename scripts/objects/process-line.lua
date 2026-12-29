@@ -205,17 +205,40 @@ function BufferView:getFluid(name, amount)
 	return amount, entry.temperature
 end
 
+-- Does a product of this stage go into the buffer? --
+local function keepsInside(slot, type, name, needs)
+	local mode = DA.productMode(slot, name)
+	return mode == "internal" or ((mode == "auto" or mode == "overflow") and needs[type .. "/" .. name] == true)
+end
+
+-- Everything the buffer can hold, in stage order (plus leftovers of an old recipe): {{type, name}, ...} --
+function DA:bufferProducts()
+	local list, known = {}, {}
+	local function add(type, name)
+		if known[type .. "/" .. name] then return end
+		known[type .. "/" .. name] = true
+		table.insert(list, {type=type, name=name})
+	end
+	local needs = self:lineNeeds()
+	for i = 1, self:slotCount() do
+		local slot = self.slots[i]
+		local recipe = slot ~= nil and DA.slotRecipePrototype(slot) or nil
+		for _, product in pairs(recipe and recipe.products or {}) do
+			if (product.type == "item" or product.type == "fluid") and keepsInside(slot, product.type, product.name, needs) then add(product.type, product.name) end
+		end
+	end
+	for name, _ in pairs(self.buffer.items) do add("item", name) end
+	for name, _ in pairs(self.buffer.fluids) do add("fluid", name) end
+	return list
+end
+
 -- Move the products the line keeps from a machine into the buffer --
 function DA:stageToBuffer(slot, needs)
 	local ent = slot.assemblerEnt
-	local function keeps(type, name)
-		local mode = DA.productMode(slot, name)
-		return mode == "internal" or (mode == "auto" and needs[type .. "/" .. name] == true)
-	end
 	local outInv = DA.outputInv(ent)
 	for i = 1, outInv and #outInv or 0 do
 		local stack = outInv[i]
-		if stack.valid_for_read and keeps("item", stack.name) then
+		if stack.valid_for_read and keepsInside(slot, "item", stack.name, needs) then
 			local quality, spoil = IS.stackInfos(stack)
 			if quality == IS.defaultQuality and IS.isPlainStack(stack) then
 				local added = self:bufferAddItem(stack.name, stack.count, spoil)
@@ -229,7 +252,7 @@ function DA:stageToBuffer(slot, needs)
 	local recipe = DA.getRecipe(ent)
 	local products = nil
 	for _, product in pairs(recipe and recipe.products or {}) do
-		if product.type == "fluid" and keeps("fluid", product.name) then
+		if product.type == "fluid" and keepsInside(slot, "fluid", product.name, needs) then
 			products = products or {}
 			products[product.name] = true
 		end
@@ -325,7 +348,7 @@ end
 -------------------------------------------------- Machines and modules --------------------------------------------------
 
 -- Items a player can spend: hand + main inventory --
-local function playerHas(player, name, quality)
+function DA.playerHas(player, name, quality)
 	local count = 0
 	local cursor, inv = player.cursor_stack, player.get_main_inventory()
 	if cursor ~= nil and cursor.valid_for_read and cursor.name == name and cursor.quality.name == quality then count = cursor.count end
@@ -333,7 +356,7 @@ local function playerHas(player, name, quality)
 	return count
 end
 
-local function playerPay(player, name, quality, count)
+function DA.playerPay(player, name, quality, count)
 	local cursor, inv = player.cursor_stack, player.get_main_inventory()
 	if count > 0 and cursor ~= nil and cursor.valid_for_read and cursor.name == name and cursor.quality.name == quality then
 		local taken = math.min(count, cursor.count)
@@ -370,18 +393,18 @@ function DA:addStageMachines(slot, player, count)
 		player.print(slot.scalable and {"gui-description.PLMaxCount", maxCount} or {"gui-description.PLNotScalable", ent.localised_name})
 		return 0
 	end
-	count = math.min(count, playerHas(player, slot.assemblerItemName, quality))
+	count = math.min(count, DA.playerHas(player, slot.assemblerItemName, quality))
 	local modules = slot.count > 0 and IS.inventoryEntries(DA.moduleInv(ent)) or {}
 	for _, entry in pairs(modules) do
-		local possible = math.floor(playerHas(player, entry.name, entry.quality) / entry.count)
+		local possible = math.floor(DA.playerHas(player, entry.name, entry.quality) / entry.count)
 		if possible < count then
 			count = possible
 			player.print({"gui-description.PLModulesMissing", entry.count, IS.richText(entry.name, entry.quality)})
 		end
 	end
 	if count <= 0 then return 0 end
-	playerPay(player, slot.assemblerItemName, quality, count)
-	for _, entry in pairs(modules) do playerPay(player, entry.name, entry.quality, entry.count * count) end
+	DA.playerPay(player, slot.assemblerItemName, quality, count)
+	for _, entry in pairs(modules) do DA.playerPay(player, entry.name, entry.quality, entry.count * count) end
 	slot.count = slot.count + count
 	self:applyScale(slot)
 	return count
@@ -398,6 +421,11 @@ function DA:lineMachineClicked(slotIndex, player, all)
 
 	if cursor ~= nil and cursor.valid_for_read then
 		local name, quality = cursor.name, cursor.quality.name
+		-- A planned stage: this machine brings its recipe and settings along --
+		if installed == false and slot.plan ~= nil and slot.plan.item == name and slot.plan.quality == quality and self:createPlannedMachine(slot) then
+			self:addStageMachines(slot, player, all and math.huge or 1)
+			return
+		end
 		if installed and (name ~= slot.assemblerItemName or quality ~= slot.assemblerEnt.quality.name) then
 			player.print({"gui-description.PLOtherMachine"})
 			return
@@ -406,10 +434,13 @@ function DA:lineMachineClicked(slotIndex, player, all)
 			player.print({"gui-description.PLWrongMachine"})
 			return
 		end
+		if installed == false then slot.plan = nil end
 		self:addStageMachines(slot, player, all and math.huge or 1)
 		return
 	end
 
+	-- Taking something out by hand (or clicking an empty stage) cancels the plan, else it would come back --
+	slot.plan = nil
 	if installed == false then return end
 	if all or slot.count <= 1 then
 		self:takeOutMachines(slot, player)
@@ -439,7 +470,7 @@ function DA:lineModuleClicked(slotIndex, moduleSlot, player)
 	if cursor ~= nil and cursor.valid_for_read then
 		if cursor.type ~= "module" then return end
 		local new = {name=cursor.name, quality=cursor.quality.name, count=1}
-		if playerHas(player, new.name, new.quality) < count then
+		if DA.playerHas(player, new.name, new.quality) < count then
 			player.print({"gui-description.PLModulesMissing", count, IS.richText(new.name, new.quality)})
 			return
 		end
@@ -449,80 +480,170 @@ function DA:lineModuleClicked(slotIndex, moduleSlot, player)
 			if old ~= nil then modInv.insert(old) end
 			return
 		end
-		playerPay(player, new.name, new.quality, count)
+		DA.playerPay(player, new.name, new.quality, count)
 	else
 		modInv[moduleSlot].clear()
+		slot.plan = nil
 	end
 	if old ~= nil then self:giveBack(player, old.name, count, old.quality) end
 	self:applyScale(slot)
 end
 
--------------------------------------------------- Blueprint --------------------------------------------------
-
--- Machines and modules come out of the player's inventory; a stage gets as many as there are --
-function DA:lineFromBlueprint(tags, player)
-	if tags["daBufferLimit"] ~= nil then self:setBufferLimit(tags["daBufferLimit"]) end
-	if player == nil or not player.valid or player.get_main_inventory() == nil then return end
-	for key, data in pairs(tags["daSlots"]) do
-		local i = tonumber(key)
-		local quality = data.quality ~= nil and prototypes.quality[data.quality] ~= nil and data.quality or IS.defaultQuality
-		if i ~= nil and i <= self:slotCount() and prototypes.item[data.assemblerItemName] ~= nil
-			and playerHas(player, data.assemblerItemName, quality) > 0 then
-			self.slots[i] = self.slots[i] or DA.newSlot(i)
-			local slot = self.slots[i]
-			if self:createStageMachine(slot, data.assemblerItemName, quality) then
-				self:addStageMachines(slot, player, data.count or 1)
-				if data.recipe ~= nil and slot.assemblerEnt.type ~= "furnace" and prototypes.recipe[data.recipe] ~= nil then slot.assemblerEnt.set_recipe(data.recipe) end
-				local modInv = DA.moduleInv(slot.assemblerEnt)
-				for mi, name in pairs(data.modules or {}) do
-					local modQuality = data.moduleQualities and data.moduleQualities[mi] or IS.defaultQuality
-					if modInv ~= nil and prototypes.item[name] ~= nil and prototypes.quality[modQuality] ~= nil
-						and playerHas(player, name, modQuality) >= slot.count
-						and modInv.insert{name=name, quality=modQuality, count=1} > 0 then
-						playerPay(player, name, modQuality, slot.count)
-					end
-				end
-				if data.limit and data.limit > 0 then slot.limit = data.limit end
-				if data.fuelFilter and prototypes.item[data.fuelFilter] then slot.fuelFilter = data.fuelFilter end
-				if data.resourceFilter and prototypes.item[data.resourceFilter] then slot.resourceFilter = data.resourceFilter end
-				DA.readProductModes(slot, data)
-				self:applyScale(slot)
-			end
-		end
-	end
-	self.lineNeedsCache = nil
-end
-
 -------------------------------------------------- GUI --------------------------------------------------
 
 function DA:lineMachineTooltip(slot)
+	if (slot.assemblerEnt == nil or not slot.assemblerEnt.valid) and slot.plan ~= nil then return {"gui-description.DAPlannedTT"} end
 	if slot.assemblerEnt == nil or not slot.assemblerEnt.valid then return {"gui-description.PLEmptyStageTT", self:lineMaxCount()} end
 	return {"gui-description.PLStageTT", slot.assemblerEnt.localised_name, slot.count, slot.scalable and self:lineMaxCount() or 1}
 end
 
-function DA:createLineInfos(GUITable, infoFrame)
-	local help = GAPI.addLabel(GUITable, "", infoFrame, {"gui-description.PLHelp"}, _mfWhite)
+local tabWidth = 440
+
+-- Right side of the window (Data Assembler and Process Line): production (buffer of a line, --
+-- balance), network + energy, help. --
+-- Return the parents for the network/energy part and the rest, filled by DA:getTooltipInfos --
+function DA:createTabs(GUITable, infoFrame, height)
+	local tabbedPane = GAPI.addTabbedPane(GUITable, "PLTabs", infoFrame, "", "", false, 1)
+	local function addTab(name)
+		local flow = GAPI.addTab(GUITable, "PLTab" .. name, tabbedPane, {"gui-description.PLTab" .. name}, nil, false)
+		-- Space around the text of the tab and its content --
+		local tab = tabbedPane["PLTab" .. name .. "tab"]
+		tab.style.left_padding = 10
+		tab.style.right_padding = 10
+		-- The tab bar takes the place of the subtitle of the other columns --
+		local pane = GAPI.addScrollPane(GUITable, "", flow, height, false, nil, "auto")
+		pane.style.minimal_height = height
+		pane.style.left_padding = 6
+		pane.style.right_padding = 6
+		pane.style.width = tabWidth + 32
+		return pane
+	end
+	self:createProductionInfos(GUITable, addTab("Production"))
+	local network, info = addTab("Network"), addTab("Info")
+	tabbedPane.selected_tab_index = 1
+	local help = GAPI.addLabel(GUITable, "", info, {self.isLine and "gui-description.PLHelp" or "gui-description.DAHelp"}, _mfWhite)
 	help.style.single_line = false
-	help.style.maximal_width = 260
-	GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.PLBuffer"})
-	local row = GAPI.addFlow(GUITable, "", infoFrame, "horizontal", false)
-	row.style.vertical_align = "center"
-	GAPI.addLabel(GUITable, "", row, {"gui-description.PLBufferLimit"}, _mfWhite, {"gui-description.PLBufferLimitTT", config.fluidFactor, config.bufferMax})
-	local field = GAPI.addTextField(GUITable, "D.A.BufferLimit", row, tostring(self.bufferLimit), {"gui-description.PLBufferLimitTT", config.fluidFactor, config.bufferMax}, false, true, false, false, false, {ID=self.entID})
-	field.style.width = 80
-	local content = GAPI.addLabel(GUITable, "DA.BufferContent", infoFrame, "", _mfWhite, nil, true)
-	content.style.single_line = false
+	help.style.maximal_width = tabWidth
+	return network, info
 end
 
-function DA:updateLineInfos(GUITable)
-	local label = GUITable.vars["DA.BufferContent"]
-	if label == nil or label.valid == false then return end
-	local lines = {}
-	for name, entry in pairs(self.buffer.items) do
-		table.insert(lines, "[item=" .. name .. "] " .. Util.toRNumber(entry.count) .. " / " .. Util.toRNumber(self.bufferLimit))
+function DA:createBufferInfos(GUITable, parent)
+	GAPI.addSubtitle(GUITable, "", parent, {"gui-description.PLBuffer"})
+	local row = GAPI.addFlow(GUITable, "", parent, "horizontal", false)
+	row.style.vertical_align = "center"
+	GAPI.addLabel(GUITable, "", row, {"gui-description.PLBufferLimit"}, _mfOrange, {"gui-description.PLBufferLimitTT", config.fluidFactor, config.bufferMax})
+	local field = GAPI.addTextField(GUITable, "D.A.BufferLimit", row, tostring(self.bufferLimit), {"gui-description.PLBufferLimitTT", config.fluidFactor, config.bufferMax}, false, true, false, false, false, {ID=self.entID})
+	field.style.width = 80
+	GAPI.addTable(GUITable, "DA.BufferTable", parent, 4, true).style.horizontal_spacing = 8
+	GUITable.vars["DA.BufferKeys"] = nil
+end
+
+function DA:createProductionInfos(GUITable, parent)
+	if self.isLine then self:createBufferInfos(GUITable, parent) end
+	GAPI.addSubtitle(GUITable, "", parent, {"gui-description.PLBalance"})
+	local balance = GAPI.addTable(GUITable, "DA.BalanceTable", parent, 4, true)
+	balance.style.horizontal_spacing = 14
+	for column = 2, 4 do balance.style.column_alignments[column] = "right" end
+	GUITable.vars["DA.BalanceKeys"] = nil
+end
+
+-- Theoretical balance of the building per minute, all machines at full speed: --
+-- {{type, name, need, prod, intern}, ...} in stage order. intern = the part of need the other --
+-- machines in it cover, products sent to "network only" or destroyed don't count for it --
+function DA:balance()
+	local list, rows = {}, {}
+	local function row(info)
+		local key = info.type .. "/" .. info.name
+		if rows[key] == nil then
+			rows[key] = {type=info.type, name=info.name, need=0, prod=0, inside=0}
+			table.insert(list, rows[key])
+		end
+		return rows[key]
 	end
-	for name, entry in pairs(self.buffer.fluids) do
-		table.insert(lines, "[fluid=" .. name .. "] " .. Util.toRNumber(entry.amount) .. " / " .. Util.toRNumber(self.bufferLimit * config.fluidFactor))
+	for i = 1, self:slotCount() do
+		local slot = self.slots[i]
+		if slot ~= nil then
+			local inputs, outputs = self:getSlotIOInfo(slot)
+			for _, info in ipairs(inputs) do
+				-- Labs have no rate --
+				if info.exact ~= nil then
+					local r = row(info)
+					r.need = r.need + info.exact
+				end
+			end
+			for _, info in ipairs(outputs) do
+				local r = row(info)
+				r.prod = r.prod + info.exact
+				local mode = DA.productMode(slot, info.name)
+				if mode ~= "network" and mode ~= "void" then r.inside = r.inside + info.exact end
+			end
+		end
 	end
-	label.caption = #lines > 0 and table.concat(lines, "\n") or {"gui-description.Empty"}
+	for _, r in ipairs(list) do r.intern = math.min(r.need, r.inside) end
+	return list
+end
+
+-- Resource | Need | Prod | From intern --
+function DA:updateBalance(GUITable)
+	local content = GUITable.vars["DA.BalanceTable"]
+	if content == nil or content.valid == false then return end
+	local list = self:balance()
+	local keys = ""
+	for _, r in ipairs(list) do keys = keys .. r.type .. "/" .. r.name .. ";" end
+	if GUITable.vars["DA.BalanceKeys"] ~= keys then
+		GUITable.vars["DA.BalanceKeys"] = keys
+		content.clear()
+		for _, name in ipairs({"Resource", "Need", "Prod", "Intern"}) do
+			GAPI.addLabel(GUITable, "", content, {"gui-description.PLBalance" .. name}, _mfOrange, {"gui-description.PLBalanceTT"})
+		end
+		for _, r in ipairs(list) do
+			local name = prototypes[r.type][r.name].localised_name
+			local label = GAPI.addLabel(GUITable, "", content, {"", "[" .. r.type .. "=" .. r.name .. "] ", name}, _mfWhite, name)
+			label.style.maximal_width = 170
+			for _ = 1, 3 do
+				local number = GAPI.addLabel(GUITable, "", content, "", _mfWhite)
+				number.style.minimal_width = 55
+				number.style.horizontal_align = "right"
+			end
+		end
+	end
+	local cells = content.children
+	for i, r in ipairs(list) do
+		cells[i * 4 + 2].caption = r.need > 0 and Util.toRNumber(r.need) or "-"
+		cells[i * 4 + 3].caption = r.prod > 0 and Util.toRNumber(r.prod) or "-"
+		cells[i * 4 + 4].caption = r.need > 0 and Util.toRNumber(r.intern) or "-"
+		-- Green: covered, yellow: made in the line, but not enough of it stays inside --
+		local covered = r.intern >= r.need * 0.9999
+		cells[i * 4 + 4].style.font_color = (r.need <= 0 or r.prod <= 0) and _mfWhite or covered and _mfGreen or _mfYellow
+	end
+end
+
+-- One fixed cell per product, also when it is empty: the window must not jump while the buffer --
+-- fills and empties. The cells are only rebuilt when a recipe or a destination changes --
+function DA:updateBufferInfos(GUITable)
+	local content = GUITable.vars["DA.BufferTable"]
+	if content == nil or content.valid == false then return end
+	local products = self:bufferProducts()
+	local keys = ""
+	for _, product in ipairs(products) do keys = keys .. product.type .. "/" .. product.name .. ";" end
+	if GUITable.vars["DA.BufferKeys"] ~= keys then
+		GUITable.vars["DA.BufferKeys"] = keys
+		content.clear()
+		for _, product in ipairs(products) do
+			local label = GAPI.addLabel(GUITable, "", content, "", _mfWhite, prototypes[product.type][product.name].localised_name)
+			label.style.minimal_width = 100
+		end
+		if #products == 0 then GAPI.addLabel(GUITable, "", content, {"gui-description.Empty"}, _mfWhite) end
+	end
+	for i, product in ipairs(products) do
+		local amount, limit = 0, self.bufferLimit
+		if product.type == "fluid" then
+			local entry = self.buffer.fluids[product.name]
+			amount, limit = entry and entry.amount or 0, limit * config.fluidFactor
+		else
+			local entry = self.buffer.items[product.name]
+			amount = entry and entry.count or 0
+		end
+		content.children[i].caption = "[" .. product.type .. "=" .. product.name .. "] " .. Util.toRNumber(math.floor(amount)) .. " / " .. Util.toRNumber(limit)
+	end
 end
