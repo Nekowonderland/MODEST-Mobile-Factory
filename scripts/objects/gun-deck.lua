@@ -287,6 +287,76 @@ local function drawDebug(surface, tankPos, td, tankHalfSize, enemyCount, lineIdx
     }
 end
 
+-- Enemy types every turret shoots at. Other types (e.g. the demolishers of Vulcanus, "segmented-unit")
+-- are only engaged by turrets that have them on their priority list.
+GD.targetTypes = {"unit", "spider-unit", "turret", "unit-spawner"}
+local defaultTargetType = {}
+for _, targetType in pairs(GD.targetTypes) do defaultTargetType[targetType] = true end
+
+-- Read the priority list and the "ignore unprioritised targets" option from the turret itself.
+-- They are set in the normal turret window, so copy/paste and blueprints work as usual.
+-- Returns ranks[enemy name] = position in the list, the ignore option and the target types.
+local function targetSettings(entity)
+    local ranks, types, known = {}, nil, nil
+    for rank, proto in ipairs(entity.priority_targets) do
+        ranks[proto.name] = ranks[proto.name] or rank
+        if defaultTargetType[proto.type] ~= true and (known == nil or known[proto.type] ~= true) then
+            if types == nil then
+                types, known = {}, {}
+                for _, targetType in ipairs(GD.targetTypes) do types[#types + 1] = targetType end
+            end
+            types[#types + 1] = proto.type
+            known[proto.type] = true
+        end
+    end
+    return ranks, entity.ignore_unprioritised_targets == true, types or GD.targetTypes
+end
+
+-- Enemies around the tank with name and distance, nearest first. cache lives for one combat update: turrets
+-- with the same range and target types share one search.
+local function findEnemies(cache, surface, tankPos, radius, types, enemyForces)
+    local key = radius .. "|" .. table.concat(types, ",")
+    if cache[key] ~= nil then return cache[key] end
+    local list = {}
+    for _, e in pairs(surface.find_entities_filtered{position = tankPos, radius = radius, type = types, force = enemyForces}) do
+        local pos = e.position
+        local dx, dy = pos.x - tankPos.x, pos.y - tankPos.y
+        list[#list + 1] = {entity = e, name = e.name, type = e.type, position = pos, distance = dx * dx + dy * dy}
+    end
+    table.sort(list, function(a, b) return a.distance < b.distance end)
+    cache[key] = list
+    return list
+end
+
+-- Keep the enemies this turret may shoot at: prioritised ones, and the others unless the turret
+-- ignores them. Types beyond GD.targetTypes only count when the enemy itself is on the list.
+local function allowedTargets(enemies, ranks, ignoreOthers)
+    -- No settings on this turret: everything found is allowed (only GD.targetTypes were searched) --
+    if ignoreOthers == false and next(ranks) == nil then return enemies end
+    local list = {}
+    for _, enemy in ipairs(enemies) do
+        if ranks[enemy.name] ~= nil or (ignoreOthers == false and defaultTargetType[enemy.type] == true) then
+            list[#list + 1] = enemy
+        end
+    end
+    return list
+end
+
+-- Best target: position in the priority list first, then distance (enemies are sorted by it).
+-- nil if none is left.
+local function bestTarget(enemies, ranks)
+    local noRanks = next(ranks) == nil
+    local best, bestRank = nil, nil
+    for _, enemy in ipairs(enemies) do
+        local rank = ranks[enemy.name] or math.huge
+        if (best == nil or rank < bestRank) and enemy.entity.valid then
+            best, bestRank = enemy.entity, rank
+            if noRanks or rank == 1 then break end
+        end
+    end
+    return best
+end
+
 -- Called every _eventTick30 ticks from MF:update, only fires when tank is stationary
 function GD.updateCombat(MF)
     if MF.ent == nil or not MF.ent.valid then return end
@@ -326,6 +396,7 @@ function GD.updateCombat(MF)
     end
 
     local debugLine = 0
+    local enemyCache = {}
     for _, entry in ipairs(turretSnapshot) do
         local unitNum, td = entry[1], entry[2]
         if td.entity == nil or not td.entity.valid then
@@ -362,12 +433,10 @@ function GD.updateCombat(MF)
             if td.accumulator < effectiveCooldown then
                 if debugEnabled then drawDebug(surface, tankPos, td, tankHalfSize, -1, debugLine, MF.ent.orientation) end
             else
-                local enemies = surface.find_entities_filtered{
-                    position = tankPos,
-                    radius   = td.range + tankHalfSize,
-                    type     = {"unit", "turret", "unit-spawner"},
-                    force    = enemyForces
-                }
+                local ranks, ignoreOthers, types = targetSettings(td.entity)
+                local enemies = allowedTargets(
+                    findEnemies(enemyCache, surface, tankPos, td.range + tankHalfSize, types, enemyForces),
+                    ranks, ignoreOthers)
 
                 -- Turrets with a restricted firing arc (turn_range < 1, e.g. the Heavy
                 -- Shotgun Turret's 120° = 0.333) don't rotate to track targets on the Gun
@@ -391,9 +460,11 @@ function GD.updateCombat(MF)
 
                 if #enemies > 0 then
                     -- Fire once per cooldown period until accumulator is drained or firing fails
+                    local target = nil
                     while td.accumulator >= effectiveCooldown do
-                        local target = enemies[1]
-                        if not target.valid then break end
+                        -- Keep the target until it is dead, then take the next one --
+                        if target == nil or not target.valid then target = bestTarget(enemies, ranks) end
+                        if target == nil then break end
                         if not td.entity.valid then break end  -- guard: turret was promoted mid-loop
 
                         local fired = false
