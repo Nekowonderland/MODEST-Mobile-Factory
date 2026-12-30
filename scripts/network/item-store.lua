@@ -2,12 +2,10 @@
 -- Shared bookkeeping for the Data Network's virtual item storages (Internal Inventory,
 -- Deep Storage, Network Storage). Two things live here:
 --   * quality-aware keys: every stored entry is keyed by item name AND quality name
---   * an averaged spoil model: instead of tracking every single item, an entry keeps one
---     count-weighted "expiry" tick (the tick at which the average item is fully spoiled).
---     Adding items blends the expiry, taking items hands back the matching spoil_percent,
---     and once game.tick passes the expiry the whole entry turns into its spoil_result.
---     This is an approximation (all items of one entry spoil at the same moment), but it
---     costs one operation per item type instead of one per stack.
+--   * the spoil model: instead of tracking every single item, an entry keeps about ten age
+--     groups with one average "expiry" tick each (see "Age groups" below). Only the oldest
+--     group turns into the spoil result, machines take the oldest Items first.
+--     It costs one operation per item type instead of one per stack.
 
 IS = IS or {}
 
@@ -88,6 +86,124 @@ end
 -- Return true if the given expiry tick has been reached --
 function IS.isExpired(expiry)
 	return expiry ~= nil and game.tick >= expiry
+end
+
+-------------------------------------------------- Age groups --------------------------------------------------
+-- An entry of any storage: {count=n} for Items that never spoil, else {count=n, batches={{count=,
+-- expiry=}, ...}}, oldest first. Items of a similar age share a group (average expiry inside of it),
+-- so only the oldest group spoils at a time and an entry never holds more than about 2 x ageGroups.
+
+local ageGroups = 10
+
+-- Return the shelf life of the entry or nil. Converts entries of old saves ({count, expiry}) --
+local function prepare(entry, name, quality)
+	local ticks = IS.spoilTicks(name, quality)
+	if ticks <= 0 then
+		entry.batches, entry.expiry = nil, nil
+		return nil
+	end
+	if entry.batches == nil then
+		entry.batches = {}
+		if entry.count > 0 then entry.batches[1] = {count=entry.count, expiry=entry.expiry or game.tick + ticks} end
+		entry.expiry = nil
+	end
+	return ticks
+end
+
+-- Add Items to an entry (nil = new one), return the entry --
+function IS.entryAdd(entry, name, quality, count, spoilPercent)
+	entry = entry or {count=0}
+	local ticks = prepare(entry, name, quality)
+	entry.count = entry.count + count
+	if ticks == nil or count <= 0 then return entry end
+	local expiry = IS.expiryFromPercent(name, quality, spoilPercent)
+	local position, nearest, distance = #entry.batches + 1, nil, ticks / ageGroups / 2
+	for i, batch in ipairs(entry.batches) do
+		local d = math.abs(batch.expiry - expiry)
+		if d <= distance then nearest, distance = batch, d end
+		if batch.expiry > expiry then position = math.min(position, i) end
+	end
+	if nearest ~= nil then
+		nearest.expiry = IS.blendExpiry(nearest.expiry, nearest.count, expiry, count)
+		nearest.count = nearest.count + count
+	else
+		table.insert(entry.batches, position, {count=count, expiry=expiry})
+	end
+	return entry
+end
+
+-- Take Items out, the oldest first or the freshest first. Return the amount and its spoil percent --
+function IS.entryTake(entry, name, quality, count, fresh)
+	local ticks = prepare(entry, name, quality)
+	count = math.min(count, entry.count)
+	if count <= 0 then return 0, 0 end
+	entry.count = entry.count - count
+	if ticks == nil then return count, 0 end
+	local left, spoilSum = count, 0
+	while left > 0 and #entry.batches > 0 do
+		local i = #entry.batches
+		if fresh ~= true then
+			-- Already spoiled, only not converted yet: not while there is something better --
+			i = 1
+			while i < #entry.batches and IS.isExpired(entry.batches[i].expiry) do i = i + 1 end
+		end
+		local batch = entry.batches[i]
+		local taken = math.min(left, batch.count)
+		spoilSum = spoilSum + taken * IS.percentFromExpiry(name, quality, batch.expiry)
+		batch.count = batch.count - taken
+		left = left - taken
+		if batch.count <= 0 then table.remove(entry.batches, i) end
+	end
+	return count, spoilSum / count
+end
+
+-- Remove the spoiled groups, return how many Items they held --
+function IS.entrySpoiled(entry, name, quality)
+	if prepare(entry, name, quality) == nil then return 0 end
+	local count = 0
+	while #entry.batches > 0 and IS.isExpired(entry.batches[1].expiry) do count = count + table.remove(entry.batches, 1).count end
+	entry.count = entry.count - count
+	return count
+end
+
+-- Slow down: move every expiry by this many ticks, never fresher than new --
+function IS.entryExtend(entry, name, quality, amount)
+	local ticks = prepare(entry, name, quality)
+	if ticks == nil then return end
+	for _, batch in ipairs(entry.batches) do batch.expiry = math.min(batch.expiry + amount, game.tick + ticks) end
+end
+
+-- Items spoiled at most by this share --
+function IS.entryFresh(entry, name, quality, share)
+	if entry == nil then return 0 end
+	if prepare(entry, name, quality) == nil then return entry.count end
+	local count = 0
+	for _, batch in ipairs(entry.batches) do
+		if IS.isExpired(batch.expiry) == false and IS.percentFromExpiry(name, quality, batch.expiry) <= share then count = count + batch.count end
+	end
+	return count
+end
+
+-- Expiry of the group that would be taken first, or nil --
+function IS.entryEdge(entry, name, quality, fresh)
+	if entry == nil or prepare(entry, name, quality) == nil or #entry.batches == 0 then return nil end
+	return entry.batches[fresh and #entry.batches or 1].expiry
+end
+
+-- Average spoil percent, size of the oldest group and ticks until it spoils. nil = never spoils --
+function IS.entryInfo(entry, name, quality)
+	if entry == nil or prepare(entry, name, quality) == nil or #entry.batches == 0 then return nil end
+	local sum = 0
+	for _, batch in ipairs(entry.batches) do sum = sum + batch.count * IS.percentFromExpiry(name, quality, batch.expiry) end
+	return sum / math.max(1, entry.count), entry.batches[1].count, math.max(0, entry.batches[1].expiry - game.tick)
+end
+
+-- All groups as {count=, spoilPercent=}, e.g. for Item tags --
+function IS.entryList(entry, name, quality)
+	if prepare(entry, name, quality) == nil then return {{count=entry.count, spoilPercent=0}} end
+	local list = {}
+	for _, batch in ipairs(entry.batches) do table.insert(list, {count=batch.count, spoilPercent=IS.percentFromExpiry(name, quality, batch.expiry)}) end
+	return list
 end
 
 -- Read quality and spoil data out of a LuaItemStack --

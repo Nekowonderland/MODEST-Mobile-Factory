@@ -14,7 +14,7 @@ NS = {
 	updateTick = 120,
 	lastUpdate = 0,
 	usedCapacity = 0,
-	items = nil -- [name][quality] = {count=n, expiry=tick or nil}
+	items = nil -- [name][quality] = entry, see scripts/network/item-store.lua
 }
 
 -- Constructor --
@@ -105,27 +105,25 @@ function NS:addItem(item, amount, quality, spoilPercent)
 	local added = math.min(amount, config.storageCapacity - self.usedCapacity)
 	if added <= 0 then return 0 end
 	self.items[item] = self.items[item] or {}
-	local entry = self.items[item][quality]
-	local expiry = IS.expiryFromPercent(item, quality, spoilPercent)
-	if entry == nil then
-		self.items[item][quality] = {count=added, expiry=expiry}
-	else
-		entry.expiry = IS.blendExpiry(entry.expiry, entry.count, expiry, added)
-		entry.count = entry.count + added
-	end
+	self.items[item][quality] = IS.entryAdd(self.items[item][quality], item, quality, added, spoilPercent)
 	self.usedCapacity = self.usedCapacity + added
 	return added
 end
 
--- Remove Items, return the amount removed and its spoil percent --
-function NS:getItem(item, amount, quality)
+-- Items spoiled at most by this share --
+function NS:freshItem(item, quality, share)
+	quality = IS.quality(quality)
+	local qualities = self.items[item]
+	return IS.entryFresh(qualities and qualities[quality], item, quality, share)
+end
+
+-- Remove Items (oldest first, or fresh = true: freshest first), return the amount removed and its spoil percent --
+function NS:getItem(item, amount, quality, fresh)
 	quality = IS.quality(quality)
 	local qualities = self.items[item]
 	local entry = qualities and qualities[quality]
 	if entry == nil or amount <= 0 then return 0, 0 end
-	local removed = math.min(amount, entry.count)
-	local spoilPercent = IS.percentFromExpiry(item, quality, entry.expiry)
-	entry.count = entry.count - removed
+	local removed, spoilPercent = IS.entryTake(entry, item, quality, amount, fresh)
 	if entry.count <= 0 then
 		qualities[quality] = nil
 		if next(qualities) == nil then self.items[item] = nil end
@@ -139,18 +137,19 @@ function NS:updateSpoilage()
 	local spoiled = {}
 	for name, qualities in pairs(self.items) do
 		for quality, entry in pairs(qualities) do
-			if IS.isExpired(entry.expiry) then
-				table.insert(spoiled, {name=name, quality=quality, count=entry.count})
-			end
+			local count = IS.entrySpoiled(entry, name, quality)
+			if count > 0 then table.insert(spoiled, {name=name, quality=quality, count=count}) end
+			if entry.count <= 0 then qualities[quality] = nil end
 		end
 	end
 	for _, s in pairs(spoiled) do
-		local removed = self:getItem(s.name, s.count, s.quality)
+		if self.items[s.name] ~= nil and next(self.items[s.name]) == nil then self.items[s.name] = nil end
+		self.usedCapacity = self.usedCapacity - s.count
 		local result = IS.spoilResult(s.name)
-		if result ~= nil and removed > 0 then
+		if result ~= nil then
 			-- The spoil result may need a new type slot: whatever doesn't fit is lost, like
 			-- spoil overflowing a full chest --
-			self:addItem(result, removed, s.quality, 0)
+			self:addItem(result, s.count, s.quality, 0)
 		end
 	end
 end
@@ -171,7 +170,9 @@ function NS:contentToItemTags(tags)
 	local list = {}
 	for name, qualities in pairs(self.items) do
 		for quality, entry in pairs(qualities) do
-			table.insert(list, {name=name, quality=quality, count=entry.count, spoilPercent=IS.percentFromExpiry(name, quality, entry.expiry)})
+			for _, group in ipairs(IS.entryList(entry, name, quality)) do
+				table.insert(list, {name=name, quality=quality, count=group.count, spoilPercent=group.spoilPercent})
+			end
 		end
 	end
 	if #list == 0 then return end

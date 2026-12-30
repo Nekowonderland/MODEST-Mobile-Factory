@@ -21,6 +21,10 @@ Date: 29/12/2026
     - Data Assembler and Process Line: recipes can be made in a chosen quality, furnaces and recyclers take resources up to a chosen quality
     - Data Assembler and Process Line: products can be treated differently from a chosen quality on, good ones are never destroyed
     - Process Line: the internal buffer keeps every quality separately
+    - Items that spoil are stored in age groups: only the oldest ones spoil, no longer the whole stock at once
+    - Data Assembler and Process Line: machines take the oldest items first (or the freshest), and only as much as they use up in time
+    - Data Assembler and Process Line: a reserve for breeding can be set, e.g. for bacteria
+    - Added the Stasis Card: items in a Deep Storage spoil slower, for Quatron (speed and price are map settings)
     - Added Crystallizer MK2 and MK3
     - Pocket Expansion now has 5 levels
     - Gun Deck: the options window can switch back to the old scripted shooting and place turrets on the outside
@@ -48,6 +52,7 @@ Date: 29/12/2026
     - Fixed blueprints of a Data Assembler with a running furnace, missing machines and modules are filled in later
     - Changing a recipe or removing a machine of a Data Assembler returns the ingredients inside
     - Data Assembler: products of a better quality no longer get stuck with "Inside only", the Max also counts better qualities
+    - Data Assembler: burnt and spoiled fuel and spoiled science packs are taken out of the machines
     - Machines and modules keep their quality when they are installed in a Data Assembler
     - Fluid Interactor: an empty tank can be selected as target
     - Matter Interactor: the target can be set back to the whole network

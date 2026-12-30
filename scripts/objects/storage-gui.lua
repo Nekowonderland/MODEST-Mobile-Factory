@@ -115,7 +115,7 @@ function DSR:getTooltipInfos(GUITable, mainFrame, justCreated)
 		local content, settings = createWindow(self, GUITable, mainFrame, {
 			title={"gui-description.DeepStorage"}, name="D.S.R.", type="item", filterTT={"gui-description.StoreFilterItemTT"},
 			max={"gui-description.DSDTMaxItemsAmount"}, maxTT={"gui-description.DSDTMaxItemsAmountTT"}, maxValue=self.max
-		}, {{"StoreContent"}, {"StoreAmount", true}, {"StoreIn"}, {"StoreOut"}, {"StoreForecast"}, {"StoreSpoil"}, {"StoreQualities"}})
+		}, {{"StoreContent"}, {"StoreAmount", true}, {"StoreIn"}, {"StoreOut"}, {"StoreForecast"}, {"StoreSpoil"}, {"StoreNextSpoil"}, {"StoreStasis"}, {"StoreQualities"}})
 		GUITable.vars["Store.QualityTable"] = GAPI.addTable(GUITable, "", content, 2)
 		GUITable.vars["Store.QualityTable"].style.left_margin = 6
 		GUITable.vars["Store.QualityTable"].style.horizontal_spacing = 20
@@ -131,6 +131,13 @@ function DSR:getTooltipInfos(GUITable, mainFrame, justCreated)
 				element.style.minimal_width = 0
 				element.style.width = 88
 			end
+		end
+
+		-- Stasis Card, only when something can spoil in this game --
+		local card = prototypes.item["MFStasisCard"]
+		if self.stasis or (card ~= nil and card.hidden ~= true) then
+			GAPI.addLabel(GUITable, "Store.Stasis", settings, "", nil, {"gui-description.DARowStoreStasisTT"}, true, nil, _mfLabelType.yellowTitle).style.top_margin = 6
+			GAPI.addSimpleButton(GUITable, "D.S.R.CardStasis", settings, "", {"gui-description.DARowStoreStasisTT"}, true, {ID=self.entID}).style.width = 120
 		end
 	end
 
@@ -153,13 +160,31 @@ function DSR:getTooltipInfos(GUITable, mainFrame, justCreated)
 			GAPI.addLabel(GUITable, "", content, "", _mfWhite)
 		end
 	end
-	local cells, spoil = content.children, 0
+	local cells, amount, spoil, nextCount, nextTicks = content.children, 0, 0, 0, nil
 	for i, entry in ipairs(list) do
 		cells[i * 2].caption = Util.toRNumber(entry.count)
-		spoil = math.max(spoil, IS.percentFromExpiry(self.inventoryItem, entry.quality, self.contents[entry.quality].expiry) or 0)
+		local percent, count, ticks = IS.entryInfo(self.contents[entry.quality], self.inventoryItem, entry.quality)
+		if percent ~= nil then
+			amount, spoil = amount + entry.count, spoil + percent * entry.count
+			if nextTicks == nil or ticks < nextTicks then nextCount, nextTicks = count, ticks end
+		end
 	end
-	SB.showRow(GUITable, "StoreSpoil", spoil > 0)
-	SB.setRow(GUITable, "StoreSpoil", SB.percent(spoil))
+	SB.showRow(GUITable, "StoreSpoil", nextTicks ~= nil)
+	SB.showRow(GUITable, "StoreNextSpoil", nextTicks ~= nil)
+	SB.showRow(GUITable, "StoreStasis", self.stasis == true)
+	if nextTicks ~= nil then
+		-- With a working Stasis Card the clock runs slower --
+		local slower = self.stasisState == "on" and DSR.stasisFactor() or 1
+		SB.setRow(GUITable, "StoreSpoil", SB.percent(spoil / amount))
+		SB.setRow(GUITable, "StoreNextSpoil", {"gui-description.StoreValNextSpoil", Util.toRNumber(nextCount), SB.duration(nextTicks / 60 * slower)})
+	end
+	if self.stasis then
+		SB.setRow(GUITable, "StoreStasis", {"gui-description.StoreStasis-" .. (self.stasisState or "idle"), string.format("%.4g", DSR.stasisFactor()), string.format("%.3g", self:stasisCost())})
+	end
+	if GUITable.vars["Store.Stasis"] ~= nil then
+		SB.setLabel(GUITable, "Store.Stasis", {"gui-description.DSRStasis", self.stasis and 1 or 0})
+		GUITable.vars["D.S.R.CardStasis"].caption = {self.stasis and "gui-description.DSRCardRemove" or "gui-description.DSRCardAdd"}
+	end
 
 	if GUITable.vars["Store.Cards"] ~= nil then
 		SB.setLabel(GUITable, "Store.Cards", {"gui-description.DSRCards", self.cards or 0, self:maxCards()})

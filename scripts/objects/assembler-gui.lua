@@ -348,7 +348,7 @@ end
 
 -- Changes when a card needs other elements: folded out, materials, products --
 function DA:cardKey(slot, slotIndex)
-	local parts = {slot.guiOpen and "open" or "closed", tostring(slot.assemblerItemName), tostring(self:slotCount()), tostring(#self:qualities()), DA.slotQuality(slot)}
+	local parts = {slot.guiOpen and "open" or "closed", tostring(slot.assemblerItemName), tostring(self:slotCount()), tostring(#self:qualities()), DA.slotQuality(slot), self:freshKey(slot)}
 	local inputs, outputs = self:getSlotIOInfo(slot)
 	for _, info in ipairs(inputs) do table.insert(parts, "<" .. info.type .. "/" .. info.name) end
 	for _, info in ipairs(outputs) do table.insert(parts, ">" .. info.type .. "/" .. info.name) end
@@ -474,6 +474,7 @@ function DA:addSlotDetails(GUITable, card, slot, slotIndex)
 
 	for k, info in ipairs(inputs) do line("Input", k, info) end
 	self:addResourceQuality(GUITable, details, slot, slotIndex)
+	self:addFreshFirst(GUITable, details, slot, slotIndex)
 	title = {"gui-description.DADetailMakes"}
 	local recipe = DA.slotRecipePrototype(slot)
 	for k, info in ipairs(outputs) do
@@ -501,7 +502,10 @@ function DA:addSlotDetails(GUITable, card, slot, slotIndex)
 			local limit = DA.productLimit(slot, info.name, recipe)
 			local field = GAPI.addTextField(GUITable, "D.A.LimitField_" .. slotIndex .. "_" .. k, maxFlow, limit and tostring(limit) or "", {"gui-description.DAMaxTT"}, false, true, false, false, false, tags)
 			field.style.width = 75
-			if info.type == "item" then self:addGoodFrom(GUITable, details, slot, slotIndex, k, info.name) end
+			if info.type == "item" then
+				self:addGoodFrom(GUITable, details, slot, slotIndex, k, info.name)
+				self:addReserve(GUITable, details, slot, slotIndex, k, info.name)
+			end
 		end
 	end
 

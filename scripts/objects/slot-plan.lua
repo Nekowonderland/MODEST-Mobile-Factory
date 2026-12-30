@@ -110,6 +110,7 @@ function DA:createPlannedMachine(slot)
 	if data.fuelFilter and prototypes.item[data.fuelFilter] then slot.fuelFilter = data.fuelFilter end
 	if data.resourceFilter and prototypes.item[data.resourceFilter] then slot.resourceFilter = data.resourceFilter end
 	DA.readProductModes(slot, data)
+	self:readReserves(data.reserves)
 	return true
 end
 

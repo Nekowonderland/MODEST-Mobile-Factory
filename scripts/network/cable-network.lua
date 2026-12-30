@@ -1126,14 +1126,22 @@ function View:hasItem(item, quality)
 	return amount
 end
 
+-- Items spoiled at most by this share --
+function View:freshItem(item, quality, share)
+	local amount = 0
+	for _, ns in pairs(self.storages) do amount = amount + ns:freshItem(item, quality, share) end
+	if self.coupled then amount = amount + self.dn:freshItem(item, quality, share) end
+	return amount
+end
+
 -- Take Items: local storage first, then the pool. Return amount and spoil percent --
-function View:getItem(item, amount, quality)
+function View:getItem(item, amount, quality, fresh)
 	amount = math.min(amount, math.floor(self.budget.value))
 	if amount <= 0 then return 0, 0 end
 	local removed, spoilSum = 0, 0
 	for _, ns in pairs(self.storages) do
 		if removed >= amount then break end
-		local got, spoil = ns:getItem(item, amount - removed, quality)
+		local got, spoil = ns:getItem(item, amount - removed, quality, fresh)
 		removed = removed + got
 		spoilSum = spoilSum + got * (spoil or 0)
 	end
@@ -1141,7 +1149,7 @@ function View:getItem(item, amount, quality)
 	if removed < amount and self.coupled then
 		local fromPool = math.min(amount - removed, self:uplinkBudget())
 		if fromPool > 0 then
-			local got, spoil = self.dn:getItem(item, fromPool, quality)
+			local got, spoil = self.dn:getItem(item, fromPool, quality, fresh)
 			removed = removed + got
 			spoilSum = spoilSum + got * (spoil or 0)
 			self:spendItems(got)

@@ -102,7 +102,7 @@ function DA:nextResourceQuality(slot, inputInv, net)
 	if slot.resourceQuality == nil then return IS.defaultQuality, 0 end
 	local list = self:qualities()
 	for i = #list, 1, -1 do
-		if DA.takesQuality(slot, list[i]) and net:hasItem(slot.resourceFilter, list[i]) > 0 then return list[i], 0 end
+		if DA.takesQuality(slot, list[i]) and self:available(slot, net, slot.resourceFilter, list[i]) > 0 then return list[i], 0 end
 	end
 	return IS.defaultQuality, 0
 end
@@ -153,7 +153,7 @@ local function qualityName(quality)
 end
 
 -- Drop-down with qualities, choices are saved in tags.choices --
-local function addChoice(GUITable, parent, name, caption, tooltip, choices, texts, current, tags)
+function DA.addChoice(GUITable, parent, name, caption, tooltip, choices, texts, current, tags)
 	local row = GAPI.addFlow(GUITable, "", parent, "horizontal")
 	row.style.vertical_align = "center"
 	row.style.horizontal_spacing = 8
@@ -169,7 +169,7 @@ function DA:addResourceQuality(GUITable, parent, slot, slotIndex)
 	if self:usesQuality() == false or slot.resourceFilter == nil or slot.assemblerEnt.type ~= "furnace" then return end
 	local texts = {}
 	for i, quality in ipairs(self:qualities()) do texts[i] = qualityName(quality) end
-	addChoice(GUITable, parent, "D.A.ResourceQuality_" .. slotIndex, {"gui-description.DAResourceQuality"}, {"gui-description.DAResourceQualityTT"}, self:qualities(), texts, slot.resourceQuality or IS.defaultQuality, {ID=self.entID, slotIndex=slotIndex})
+	DA.addChoice(GUITable, parent, "D.A.ResourceQuality_" .. slotIndex, {"gui-description.DAResourceQuality"}, {"gui-description.DAResourceQualityTT"}, self:qualities(), texts, slot.resourceQuality or IS.defaultQuality, {ID=self.entID, slotIndex=slotIndex})
 end
 
 function DA:addGoodFrom(GUITable, parent, slot, slotIndex, k, name)
@@ -183,7 +183,7 @@ function DA:addGoodFrom(GUITable, parent, slot, slotIndex, k, name)
 	end
 	table.insert(choices, "never")
 	table.insert(texts, {"gui-description.DAGoodNever"})
-	addChoice(GUITable, parent, "D.A.GoodFrom_" .. slotIndex .. "_" .. k, {"gui-description.DAGoodFrom"}, {"gui-description.DAGoodFromTT"}, choices, texts, slot.goodFrom and slot.goodFrom[name] or "auto", {ID=self.entID, slotIndex=slotIndex, product=name})
+	DA.addChoice(GUITable, parent, "D.A.GoodFrom_" .. slotIndex .. "_" .. k, {"gui-description.DAGoodFrom"}, {"gui-description.DAGoodFromTT"}, choices, texts, slot.goodFrom and slot.goodFrom[name] or "auto", {ID=self.entID, slotIndex=slotIndex, product=name})
 end
 
 -- Return true if the event was one of the drop-downs above (a click on them also arrives here) --

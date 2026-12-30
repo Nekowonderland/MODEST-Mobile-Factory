@@ -16,9 +16,15 @@ local function bufferKey(name, quality)
 	return quality == IS.defaultQuality and name or name .. "|" .. quality
 end
 
+local function addToBuffer(entry, name, quality, count, spoil)
+	entry = IS.entryAdd(entry, name, quality, count, spoil)
+	entry.name, entry.quality = name, IS.quality(quality)
+	return entry
+end
+
 function DA:initLine()
 	self.isLine = true
-	self.buffer = {items={}, fluids={}} -- items[bufferKey] = {count, expiry, name, quality}, fluids[name] = {amount, temperature}
+	self.buffer = {items={}, fluids={}} -- items[bufferKey] = entry (item-store.lua) + name, quality, fluids[name] = {amount, temperature}
 	self.bufferLimit = config.bufferDefault -- per product, fluids: x fluidFactor
 end
 
@@ -38,9 +44,7 @@ function DA:validateLine()
 		end
 	end
 	for _, entry in ipairs(lost) do
-		local normal = self.buffer.items[entry.name]
-		if normal ~= nil then normal.count = normal.count + entry.count
-		else self.buffer.items[entry.name] = {count=entry.count, name=entry.name, quality=IS.defaultQuality} end
+		self.buffer.items[entry.name] = addToBuffer(self.buffer.items[entry.name], entry.name, IS.defaultQuality, entry.count, 0)
 	end
 	for name, _ in pairs(self.buffer.fluids) do
 		if prototypes.fluid[name] == nil then self.buffer.fluids[name] = nil end
@@ -163,13 +167,7 @@ function DA:bufferAddItem(name, count, quality, spoil)
 	local entry = self.buffer.items[key]
 	local added = math.min(count, self.bufferLimit - (entry and entry.count or 0))
 	if added <= 0 then return 0 end
-	local expiry = IS.expiryFromPercent(name, quality, spoil)
-	if entry == nil then
-		self.buffer.items[key] = {count=added, expiry=expiry, name=name, quality=IS.quality(quality)}
-	else
-		entry.expiry = IS.blendExpiry(entry.expiry, entry.count, expiry, added)
-		entry.count = entry.count + added
-	end
+	self.buffer.items[key] = addToBuffer(entry, name, quality, added, spoil)
 	return added
 end
 
@@ -200,13 +198,16 @@ function BufferView:hasItem(name, quality)
 	return entry and entry.count or 0
 end
 
-function BufferView:getItem(name, count, quality)
+function BufferView:freshItem(name, quality, share)
+	return IS.entryFresh(self.items[bufferKey(name, quality)], name, IS.quality(quality), share)
+end
+
+function BufferView:getItem(name, count, quality, fresh)
 	count = math.min(count, self:hasItem(name, quality))
 	if count <= 0 then return 0, 0 end
 	local key = bufferKey(name, quality)
 	local entry = self.items[key]
-	local spoil = IS.percentFromExpiry(name, quality, entry.expiry)
-	entry.count = entry.count - count
+	local _, spoil = IS.entryTake(entry, name, IS.quality(quality), count, fresh)
 	if entry.count <= 0 then self.items[key] = nil end
 	return count, spoil
 end
@@ -214,9 +215,7 @@ end
 -- Items the machine refused: back without a limit --
 function BufferView:returnItems(name, count, quality, spoil)
 	local key = bufferKey(name, quality)
-	local entry = self.items[key]
-	if entry ~= nil then entry.count = entry.count + count
-	else self.items[key] = {count=count, expiry=IS.expiryFromPercent(name, quality, spoil), name=name, quality=IS.quality(quality)} end
+	self.items[key] = addToBuffer(self.items[key], name, quality, count, spoil)
 	return count
 end
 
@@ -312,7 +311,7 @@ end
 function DA:returnBuffer()
 	for key, entry in pairs(self.buffer.items) do
 		local name = entry.name or key
-		self:storeItems(name, entry.count, entry.quality, IS.percentFromExpiry(name, entry.quality, entry.expiry))
+		for _, group in ipairs(IS.entryList(entry, name, IS.quality(entry.quality))) do self:storeItems(name, group.count, entry.quality, group.spoilPercent) end
 	end
 	for name, entry in pairs(self.buffer.fluids) do
 		self.dataNetwork:addFluid(name, entry.amount, entry.temperature)
@@ -352,11 +351,10 @@ function DA:lineCompleteUpdate()
 	self.updateTick = self:lineUpdateTick()
 	-- Spoiled Items turn into their spoil result --
 	for key, entry in pairs(self.buffer.items) do
-		if IS.isExpired(entry.expiry) then
-			self.buffer.items[key] = nil
-			local result = IS.spoilResult(entry.name or key)
-			if result ~= nil then self:storeItems(result, entry.count, entry.quality) end
-		end
+		local count = IS.entrySpoiled(entry, entry.name or key, IS.quality(entry.quality))
+		if entry.count <= 0 then self.buffer.items[key] = nil end
+		local result = count > 0 and IS.spoilResult(entry.name or key) or nil
+		if result ~= nil then self:storeItems(result, count, entry.quality) end
 	end
 	-- Left over from an old recipe: nobody takes it and no stage keeps it inside --
 	local net = self.active and CN.view(self) or nil
@@ -377,7 +375,9 @@ function DA:lineCompleteUpdate()
 	for key, entry in pairs(self.buffer.items) do
 		local name, quality = entry.name or key, IS.quality(entry.quality)
 		if keep[needKey("item", name, quality)] == nil and net:canAcceptItem(name, entry.count, quality) then
-			entry.count = entry.count - net:addItems(name, entry.count, quality, IS.percentFromExpiry(name, quality, entry.expiry))
+			for _, group in ipairs(IS.entryList(entry, name, quality)) do
+				IS.entryTake(entry, name, quality, net:addItems(name, group.count, quality, group.spoilPercent))
+			end
 			if entry.count <= 0 then self.buffer.items[key] = nil end
 		end
 	end

@@ -107,6 +107,7 @@ for planetName, planet in pairs(data.raw["planet"] or {}) do
   end
 end
 require("prototypes/network/quality-card.lua")
+require("prototypes/network/stasis-card.lua")
 -- One floor tile per planet, then one Pocket Fold research per planet that unlocks it --
 -- (both need every planet of every mod) --
 require("prototypes/tile/planet-tiles.lua")

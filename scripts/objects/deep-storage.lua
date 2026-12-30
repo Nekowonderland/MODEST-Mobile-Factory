@@ -3,6 +3,7 @@
 -- Quality Card (MFQualityCard, via the GUI) lets it hold one more quality, up to all qualities
 -- the game has (IS.qualityCount(), quality mods may add or remove some). The Items are counted
 -- per quality in self.contents; inventoryCount is the total of all qualities.
+-- A Stasis Card (MFStasisCard) slows the spoiling down and costs Quatron, both map settings.
 
 -- Create the Deep Storage base object --
 DSR = {
@@ -14,8 +15,9 @@ DSR = {
 	lastUpdate = 0,
 	inventoryItem = nil,
 	inventoryCount = 0, -- total of all qualities
-	contents = nil, -- [quality name] = {count=n, expiry=tick or nil}, see scripts/network/item-store.lua
+	contents = nil, -- [quality name] = entry, see scripts/network/item-store.lua
 	cards = 0, -- inserted Quality Cards
+	stasis = nil, -- true: a Stasis Card is inserted
 	-- inventoryQuality / inventoryExpiry: old single quality format, converted by DSR:migrate() --
 	ID = 0,
 	filter = nil,
@@ -110,15 +112,16 @@ function DSR:itemTagsToContent(tags)
 	self.inventoryItem = tags.inventoryItem or nil
 	self.filter = tags.filter or nil
 	self.cards = tags.cards or 0
+	self.stasis = tags.stasis
 	if self.inventoryItem ~= nil then
 		if tags.contents ~= nil then
 			for _, entry in pairs(tags.contents) do
-				self.contents[entry.quality] = {count=entry.count, expiry=IS.expiryFromPercent(self.inventoryItem, entry.quality, entry.spoilPercent)}
+				self.contents[entry.quality] = IS.entryAdd(self.contents[entry.quality], self.inventoryItem, entry.quality, entry.count, entry.spoilPercent)
 			end
 		elseif (tags.inventoryCount or 0) > 0 then
 			-- Old item tags: one quality --
 			local quality = tags.inventoryQuality or IS.defaultQuality
-			self.contents[quality] = {count=tags.inventoryCount, expiry=IS.expiryFromPercent(self.inventoryItem, quality, tags.spoilPercent)}
+			self.contents[quality] = IS.entryAdd(nil, self.inventoryItem, quality, tags.inventoryCount, tags.spoilPercent)
 		end
 	end
 	self:recount()
@@ -128,12 +131,14 @@ end
 -- Content to Item Tags --
 function DSR:contentToItemTags(tags)
 	self:migrate()
-	if self.inventoryItem ~= nil or self.filter ~= nil or (self.cards or 0) > 0 then
+	if self.inventoryItem ~= nil or self.filter ~= nil or (self.cards or 0) > 0 or self.stasis then
 		local list = {}
 		for quality, entry in pairs(self.contents) do
-			table.insert(list, {quality=quality, count=entry.count, spoilPercent=IS.percentFromExpiry(self.inventoryItem, quality, entry.expiry)})
+			for _, group in ipairs(IS.entryList(entry, self.inventoryItem, quality)) do
+				table.insert(list, {quality=quality, count=group.count, spoilPercent=group.spoilPercent})
+			end
 		end
-		tags.set_tag("Infos", {inventoryItem=self.inventoryItem, contents=list, cards=self.cards, filter=self.filter})
+		tags.set_tag("Infos", {inventoryItem=self.inventoryItem, contents=list, cards=self.cards, stasis=self.stasis, filter=self.filter})
 		tags.custom_description = {"", tags.prototype.localised_description, {"item-description.DeepStorageC", self.inventoryItem or self.filter or "-", self.inventoryCount or 0}}
 	end
 end
@@ -151,11 +156,45 @@ function DSR:update()
 	end
 
 	self:migrate()
+	self:updateStasis()
 
 	-- Display the Item Icon --
 	if self.inventoryItem == nil and self.filter == nil then return true end
 	local sprite = "item/" .. (self.inventoryItem or self.filter)
 	rendering.draw_sprite{sprite=sprite, target=self.ent, surface=self.ent.surface, time_to_live=self.updateTick + 1, target_offset={0,-0.35}, render_layer=131}
+end
+
+-- Value of a map setting --
+local function setting(name, default)
+	local entry = settings.global[name]
+	return entry ~= nil and entry.value or default
+end
+
+-- How many times slower Items spoil with a Stasis Card (1 = the card is switched off) --
+function DSR.stasisFactor() return math.max(1, setting("MF-stasis-factor", 10)) end
+
+-- Quatron per second, like every other cost cheaper with a higher purity --
+function DSR:stasisCost()
+	local cube = self.MF.internalQuatronObj
+	return setting("MF-stasis-quatron", 5) / math.max(1, cube ~= nil and EI.energyLevel(cube) or 1) ^ _mfNetworkConfig.quatronCostPower
+end
+
+-- Slow the spoiling down for the time since the last update. Only paid while something can spoil --
+-- self.stasisState: "on", "idle" (nothing to preserve), "off" (map setting) or "quatron" (none left) --
+function DSR:updateStasis()
+	local elapsed = math.min(game.tick - (self.stasisTick or game.tick), 600)
+	self.stasisTick = game.tick
+	if self.stasis ~= true then self.stasisState = nil return end
+	local factor = DSR.stasisFactor()
+	if factor <= 1 then self.stasisState = "off" return end
+	if self.inventoryItem == nil or self.inventoryCount <= 0 or IS.spoilTicks(self.inventoryItem) <= 0 then self.stasisState = "idle" return end
+	local cube, cost = self.MF.internalQuatronObj, self:stasisCost() * elapsed / 60
+	if cost > 0 then
+		if cube == nil or cube.ent == nil or cube.ent.valid == false or EI.energy(cube) < cost then self.stasisState = "quatron" return end
+		EI.removeEnergy(cube, cost)
+	end
+	self.stasisState = "on"
+	for quality, entry in pairs(self.contents) do IS.entryExtend(entry, self.inventoryItem, quality, elapsed * (1 - 1 / factor)) end
 end
 
 -- (Window: scripts/objects/storage-gui.lua) --
@@ -230,14 +269,7 @@ function DSR:addItem(name, count, quality, spoilPercent)
 	local inserted = math.min(count, self:availableSpace())
 	if inserted <= 0 then return 0 end
 	quality = IS.quality(quality)
-	local entry = self.contents[quality]
-	local expiry = IS.expiryFromPercent(name, quality, spoilPercent)
-	if entry == nil then
-		self.contents[quality] = {count=inserted, expiry=expiry}
-	else
-		entry.expiry = IS.blendExpiry(entry.expiry, entry.count, expiry, inserted)
-		entry.count = entry.count + inserted
-	end
+	self.contents[quality] = IS.entryAdd(self.contents[quality], name, quality, inserted, spoilPercent)
 	if self.inventoryItem == nil then
 		self.inventoryItem = name
 		self:markIndexDirty()
@@ -247,22 +279,34 @@ function DSR:addItem(name, count, quality, spoilPercent)
 	return inserted
 end
 
--- Remove Items, return the amount removed and its spoil percent --
-function DSR:getItem(name, count, quality)
+-- Expiry of the Items that would be taken first --
+function DSR:edge(name, quality, fresh)
+	if self.inventoryItem ~= name then return nil end
+	self:migrate()
+	return IS.entryEdge(self.contents[IS.quality(quality)], name, IS.quality(quality), fresh)
+end
+
+-- Items spoiled at most by this share --
+function DSR:freshItem(name, quality, share)
+	if self.inventoryItem ~= name then return 0 end
+	self:migrate()
+	return IS.entryFresh(self.contents[IS.quality(quality)], name, IS.quality(quality), share)
+end
+
+-- Remove Items (oldest first, or fresh = true: freshest first), return the amount removed and its spoil percent --
+function DSR:getItem(name, count, quality, fresh)
 	if self.inventoryItem == nil or self.inventoryItem ~= name then return 0, 0 end
 	self:migrate()
 	quality = IS.quality(quality)
 	local entry = self.contents[quality]
 	if entry == nil or entry.count <= 0 then return 0, 0 end
-	local removed = math.min(count, entry.count)
-	local spoilPercent = IS.percentFromExpiry(name, quality, entry.expiry)
-	entry.count = entry.count - removed
+	local removed, spoilPercent = IS.entryTake(entry, name, quality, count, fresh)
 	self.movedOut = (self.movedOut or 0) + removed
 	self:recount()
 	return removed, spoilPercent
 end
 
--- Take every fully spoiled quality out and return what it turned into: list of {name, quality, count} --
+-- Take every fully spoiled age group out and return what it turned into: list of {name, quality, count} --
 -- The spoil result usually doesn't match this storage's filter, so the Data Network re-adds it --
 function DSR:takeSpoiled()
 	if self.inventoryItem == nil then return nil end
@@ -270,12 +314,10 @@ function DSR:takeSpoiled()
 	local result = IS.spoilResult(self.inventoryItem)
 	local list = nil
 	for quality, entry in pairs(self.contents) do
-		if entry.count > 0 and IS.isExpired(entry.expiry) then
-			if result ~= nil then
-				list = list or {}
-				table.insert(list, {name=result, quality=quality, count=entry.count})
-			end
-			entry.count = 0
+		local count = IS.entrySpoiled(entry, self.inventoryItem, quality)
+		if count > 0 and result ~= nil then
+			list = list or {}
+			table.insert(list, {name=result, quality=quality, count=count})
 		end
 	end
 	self:recount()
@@ -308,12 +350,7 @@ function DSR:validate()
 	for quality, entry in pairs(self.contents) do
 		if prototypes.quality[quality] == nil then
 			self.contents[quality] = nil
-			local normal = self.contents[IS.defaultQuality]
-			if normal == nil then
-				self.contents[IS.defaultQuality] = {count=entry.count, expiry=nil}
-			else
-				normal.count = normal.count + entry.count
-			end
+			self.contents[IS.defaultQuality] = IS.entryAdd(self.contents[IS.defaultQuality], self.inventoryItem, IS.defaultQuality, entry.count, 0)
 		end
 	end
 	self:recount()
@@ -348,6 +385,23 @@ function DSR.interaction(event)
 				deepStorage.cards = deepStorage.cards - 1
 			end
 		end
+		GUI.updateAllGUIs(true)
+		return
+	end
+	-- Insert / take out the Stasis Card --
+	if event.element.name == "D.S.R.CardStasis" then
+		local deepStorage = storage.deepStorageTable[event.element.tags.ID]
+		local player = getPlayer(event.player_index)
+		local inv = player ~= nil and player.get_main_inventory() or nil
+		if deepStorage == nil or inv == nil or prototypes.item["MFStasisCard"] == nil then return end
+		if deepStorage.stasis then
+			if inv.insert({name="MFStasisCard", count=1}) > 0 then deepStorage.stasis = nil end
+		elseif inv.remove({name="MFStasisCard", count=1}) > 0 then
+			deepStorage.stasis = true
+		else
+			player.print({"gui-description.DSRNoStasisCard"})
+		end
+		deepStorage:updateStasis()
 		GUI.updateAllGUIs(true)
 		return
 	end

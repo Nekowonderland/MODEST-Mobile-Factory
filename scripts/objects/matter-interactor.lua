@@ -276,7 +276,8 @@ function MI:updateInventory()
 		if self.selectedFilter == nil then return end
 		local source = dataInv or net
 		-- Only take what the chest can actually hold and the bandwidth allows --
-		local count = math.min(source:hasItem(self.selectedFilter), inv.get_insertable_count({name=self.selectedFilter, quality=IS.defaultQuality}), net:itemBudget(), 1000000)
+		-- (the reserve for breeding stays in the network) --
+		local count = math.min(source:hasItem(self.selectedFilter) - self.dataNetwork:reserve(self.selectedFilter), inv.get_insertable_count({name=self.selectedFilter, quality=IS.defaultQuality}), net:itemBudget(), 1000000)
 		if count <= 0 then return end
 		local removed, spoil = source:getItem(self.selectedFilter, count)
 		if removed <= 0 then return end

@@ -120,14 +120,7 @@ function INV:addItem(item, amount, quality, spoilPercent)
 	if capableAmount > 0 then
 		quality = IS.quality(quality)
 		self.items[item] = self.items[item] or {}
-		local entry = self.items[item][quality]
-		local expiry = IS.expiryFromPercent(item, quality, spoilPercent)
-		if entry == nil then
-			self.items[item][quality] = {count=capableAmount, expiry=expiry}
-		else
-			entry.expiry = IS.blendExpiry(entry.expiry, entry.count, expiry, capableAmount)
-			entry.count = entry.count + capableAmount
-		end
+		self.items[item][quality] = IS.entryAdd(self.items[item][quality], item, quality, capableAmount, spoilPercent)
 		-- Set the new Capacity --
 		self.usedCapacity = self.usedCapacity + capableAmount
 	end
@@ -137,8 +130,21 @@ function INV:addItem(item, amount, quality, spoilPercent)
 
 end
 
--- Request to remove an Item and return the amount removed and its spoil percent --
-function INV:getItem(item, amount, quality)
+-- Expiry of the Items that would be taken first --
+function INV:edge(item, quality, fresh)
+	local qualities = self.items[item]
+	return IS.entryEdge(qualities and qualities[IS.quality(quality)], item, IS.quality(quality), fresh)
+end
+
+-- Items spoiled at most by this share --
+function INV:freshItem(item, quality, share)
+	quality = IS.quality(quality)
+	local qualities = self.items[item]
+	return IS.entryFresh(qualities and qualities[quality], item, quality, share)
+end
+
+-- Request to remove an Item (oldest first, or fresh = true: freshest first) and return the amount removed and its spoil percent --
+function INV:getItem(item, amount, quality, fresh)
 	self:migrate()
 	quality = IS.quality(quality)
 
@@ -148,11 +154,7 @@ function INV:getItem(item, amount, quality)
 	if entry == nil then return 0, 0 end
 
 	-- Calcule the amount removed --
-	local itemAmount = math.min(amount, entry.count)
-	local spoilPercent = IS.percentFromExpiry(item, quality, entry.expiry)
-
-	-- Remove the Item amount --
-	entry.count = entry.count - itemAmount
+	local itemAmount, spoilPercent = IS.entryTake(entry, item, quality, amount, fresh)
 
 	-- Remove the Item if it doesn't exist anymore inside the Inventory --
 	if entry.count <= 0 then
@@ -168,22 +170,23 @@ function INV:getItem(item, amount, quality)
 
 end
 
--- Turn every fully spoiled entry into its spoil result (1:1, so the capacity stays the same) --
+-- Turn every fully spoiled age group into its spoil result (1:1, so the capacity stays the same) --
 function INV:updateSpoilage()
 	self:migrate()
 	local spoiled = {}
 	for name, qualities in pairs(self.items) do
 		for quality, entry in pairs(qualities) do
-			if IS.isExpired(entry.expiry) then
-				table.insert(spoiled, {name=name, quality=quality, count=entry.count})
-			end
+			local count = IS.entrySpoiled(entry, name, quality)
+			if count > 0 then table.insert(spoiled, {name=name, quality=quality, count=count}) end
+			if entry.count <= 0 then qualities[quality] = nil end
 		end
 	end
 	for _, s in pairs(spoiled) do
-		local removed = self:getItem(s.name, s.count, s.quality)
+		if self.items[s.name] ~= nil and next(self.items[s.name]) == nil then self.items[s.name] = nil end
+		self.usedCapacity = self.usedCapacity - s.count
 		local result = IS.spoilResult(s.name)
-		if result ~= nil and removed > 0 then
-			self:addItem(result, removed, s.quality, 0)
+		if result ~= nil then
+			self:addItem(result, s.count, s.quality, 0)
 		end
 	end
 end

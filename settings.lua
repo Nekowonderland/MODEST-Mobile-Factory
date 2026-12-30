@@ -118,5 +118,25 @@ data:extend({
 	minimum_value = 0,
 	maximum_value = 10,
 	order = "ahd"
+  },
+  {
+	-- Stasis Card of a Deep Storage: how many times slower Items spoil (1 = switched off) --
+	type = "double-setting",
+	name = "MF-stasis-factor",
+	setting_type = "runtime-global",
+	default_value = 10,
+	minimum_value = 1,
+	maximum_value = 1000,
+	order = "ahe"
+  },
+  {
+	-- Stasis Card: Quatron per second and Deep Storage at purity 1 (0 = free) --
+	type = "double-setting",
+	name = "MF-stasis-quatron",
+	setting_type = "runtime-global",
+	default_value = 5,
+	minimum_value = 0,
+	maximum_value = 10000,
+	order = "ahf"
   }
 })

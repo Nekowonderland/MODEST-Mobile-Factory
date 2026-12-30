@@ -295,7 +295,9 @@ end
 
 -- Get Items from the Data Network --
 -- Return the amount removed and the (count-weighted) spoil percent of the removed Items --
-function DN:getItem(item, amount, quality)
+-- Items that spoil: the oldest (or with fresh = true the freshest) of all storages first --
+function DN:getItem(item, amount, quality, fresh)
+	if IS.spoilTicks(item, quality) > 0 then return self:getSpoilingItem(item, amount, quality, fresh) end
 	-- Set the Amount of Item to retrieve left --
 	local amountLeft = amount
 	local spoilSum = 0
@@ -318,6 +320,48 @@ function DN:getItem(item, amount, quality)
 	-- Return the amount removed --
 	local removed = amount - amountLeft
 	return removed, removed > 0 and spoilSum / removed or 0
+end
+
+function DN:getSpoilingItem(item, amount, quality, fresh)
+	local sources = {}
+	local function add(store)
+		local edge = store:edge(item, quality, fresh)
+		if edge ~= nil then table.insert(sources, {store=store, edge=edge, index=#sources}) end
+	end
+	for _, deepStorage in pairs(self:getDSRs(item)) do add(deepStorage) end
+	add(self.invObj)
+	table.sort(sources, function(x, y)
+		if x.edge == y.edge then return x.index < y.index end
+		if fresh then return x.edge > y.edge end
+		return x.edge < y.edge
+	end)
+	local removed, spoilSum = 0, 0
+	for _, source in ipairs(sources) do
+		if removed >= amount then break end
+		local got, spoil = source.store:getItem(item, amount - removed, quality, fresh)
+		removed = removed + got
+		spoilSum = spoilSum + got * spoil
+		if source.store ~= self.invObj and source.store.inventoryItem == nil then self.DSRIndexDirty = true end
+	end
+	return removed, removed > 0 and spoilSum / removed or 0
+end
+
+-- Items spoiled at most by this share --
+function DN:freshItem(item, quality, share)
+	local amount = self.invObj:freshItem(item, quality, share)
+	for _, deepStorage in pairs(self:getDSRs(item)) do amount = amount + deepStorage:freshItem(item, quality, share) end
+	return amount
+end
+
+-- Reserve for breeding (bacteria, eggs): this many Items are only for machines that make the same --
+-- Item again. Set in the window of the Data Assembler, valid for the whole network --
+function DN:reserve(item)
+	return self.reserves ~= nil and self.reserves[item] or 0
+end
+
+function DN:setReserve(item, amount)
+	self.reserves = self.reserves or {}
+	self.reserves[item] = amount ~= nil and amount > 0 and math.floor(amount) or nil
 end
 
 -- Get Fluid form the Data Network --
