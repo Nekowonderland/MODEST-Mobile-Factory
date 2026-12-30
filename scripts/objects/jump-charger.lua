@@ -72,7 +72,7 @@ function JC:getTooltipInfos(GUITable, mainFrame, justCreated)
 	if justCreated == true then
 
 		-- Set the GUI Title --
-		GUITable.vars.GUITitle.caption = {"gui-description.JDTitle"}
+		GUITable.vars.GUITitle.caption = {"entity-name.JumpCharger"}
 
 		-- Create the Information Frame --
 		local infoFrame = GAPI.addFrame(GUITable, "InformationFrame", mainFrame, "vertical", true)

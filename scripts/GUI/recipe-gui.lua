@@ -11,7 +11,7 @@ function GUI.createRecipeGUI(player)
 	local mainFrame = GUITable.vars.MainFrame
 
 	-- Add the Search textField --
-	local textField = GAPI.addTextField(GUITable, "Rec.GUI.SearchTextField", GUITable.vars.topBarFlow, "", {"gui-description.ItemSearchTextTT"}, true, false, false, false, false)
+	local textField = GAPI.addTextField(GUITable, "Rec.GUI.SearchTextField", GUITable.vars.topBarFlow, "", {"gui-description.NEItemSearchTextTT"}, true, false, false, false, false)
 	textField.style.maximal_width = 100
 
 	-- Add the Close Button --

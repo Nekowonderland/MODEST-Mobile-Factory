@@ -109,11 +109,11 @@ function GUI.updateMFSwitchMFGUI(GUITable, justCreated)
         local mfShielValue = 0
         local mfShieldText = {"", {"gui-description.mfShield"}, ": ", {"gui-description.Unknown"}}
         local mfEnergyValue = 0
-        local mfEnergyText = {"", {"gui-description.mfEnergyCharge"}, ": ", {"gui-description.Unknow"}}
+        local mfEnergyText = {"", {"gui-description.mfEnergyCharge"}, ": ", {"gui-description.Unknown"}}
         local mfQuatronValue = 0
-        local mfQuatronText = {"", {"gui-description.mQuatronCharge"}, ": ", {"gui-description.Unknow"}}
+        local mfQuatronText = {"", {"gui-description.mQuatronCharge"}, ": ", {"gui-description.Unknown"}}
         local mfJumpDriveValue = 0
-        local mfJumpDriveText = {"", {"gui-description.mfJumpCharge"}, ": ", {"gui-description.Unknow"}}
+        local mfJumpDriveText = {"", {"gui-description.mfJumpCharge"}, ": ", {"gui-description.Unknown"}}
 
         if MF2.ent ~= nil and MF2.ent.valid == true then
             mfHealthValue = MF2.ent.health / MF2.ent.max_health

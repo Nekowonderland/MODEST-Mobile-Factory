@@ -113,6 +113,9 @@ function GUI.updateLocation(GUITable)
     -- Clear the ScrollPane --
     locPane.clear()
 
+    -- Picked up: no distance and no jump (GUI.updateInfo tells the player) --
+    if MF.ent == nil or MF.ent.valid == false then return end
+
     -- Look for all Locations --
     if MF.jumpDriveObj.locationTable == nil then MF.jumpDriveObj.locationTable = {} end
     for name, loc in pairs(MF.jumpDriveObj.locationTable) do

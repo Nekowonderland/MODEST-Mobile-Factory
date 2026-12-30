@@ -295,7 +295,7 @@ function GUI.updateDeepTankFrame(GUITable)
 		GAPI.addLabel(GUITable, "", flow, Util.toRNumber(amount) .. "/" .. Util.toRNumber(tCapacity), _mfYellow, amount .. "/" .. tCapacity)
 
 		-- Create the Progress Bar --
-		local bar = GAPI.addProgressBar(GUITable, "", flow, "", "", false, color, amount/_dtMaxFluid)
+		local bar = GAPI.addProgressBar(GUITable, "", flow, "", "", false, color, tCapacity > 0 and math.min(1, amount/tCapacity) or 0)
 		bar.style.horizontally_stretchable = true
 
 		::continue::
@@ -325,7 +325,7 @@ function GUI.updateDeepStorageFrame(GUITable)
 	for _, DSR in pairs(MF.dataNetwork.DSRTable) do
 
 		-- Check the Deep Storage --
-		if DSR.ent == nil or DSR.ent.valid == false then return end
+		if DSR.ent == nil or DSR.ent.valid == false then goto continue end
 
 		-- Create the Storage Variables --
 		local sprite = DSR.filter or DSR.inventoryItem

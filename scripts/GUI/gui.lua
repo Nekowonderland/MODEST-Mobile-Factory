@@ -508,6 +508,12 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- If this is a Quality Card Button of a Deep Storage --
+	if string.match(event.element.name, "^D%.S%.R%.Card") then
+		DSR.interaction(event)
+		return
+	end
+
 	-- If this is a Deep Tank --
 	if string.match(event.element.name, "D.T.") then
 		DTK.interaction(event)

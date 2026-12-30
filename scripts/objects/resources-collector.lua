@@ -863,8 +863,8 @@ function RCL.sendFluidToDN(obj)
 		end
 	end
 
-	-- If the Selected Inventory is Auto --
-	if obj.selectedInv == -1 then
+	-- If the Selected Deep Tank is Auto --
+	if obj.selectedDTK == -1 then
 		-- Get all Fluids inside the Resource Collector Tank --
 		for fluid, count in pairs(obj.tank.get_fluid_contents()) do
 			-- Check all Deep Tank --

@@ -1274,7 +1274,7 @@ end
 -- itemName as an ingredient - used as a get_recipe() fallback, since Factorio only
 -- reports a furnace's auto-detected recipe while it's actively holding/crafting that
 -- item, not while it's idling empty.
-function DA.furnaceRecipeForResource(furnaceEnt, itemName)
+local function searchFurnaceRecipe(furnaceEnt, itemName)
     if itemName == nil then return nil end
     local categories = furnaceEnt.prototype.crafting_categories
     if categories == nil then return nil end
@@ -1288,6 +1288,16 @@ function DA.furnaceRecipeForResource(furnaceEnt, itemName)
         end
     end
     return nil
+end
+
+-- The search goes through every recipe of the game: remember the result. Prototypes never change --
+-- while a game runs, so this local table (not saved) holds the same answers for every player --
+local furnaceRecipes = {}
+function DA.furnaceRecipeForResource(furnaceEnt, itemName)
+    if itemName == nil then return nil end
+    local key = furnaceEnt.name .. "/" .. itemName
+    if furnaceRecipes[key] == nil then furnaceRecipes[key] = searchFurnaceRecipe(furnaceEnt, itemName) or false end
+    return furnaceRecipes[key] or nil
 end
 
 -- Set Active --

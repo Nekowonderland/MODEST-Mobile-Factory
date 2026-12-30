@@ -29,6 +29,8 @@ Date: 29/12/2026
     - The new windows show the state of the network, Quatron and energy, and the reason if something does not work
     - Dimensional Anchor: the most important level is now on top, the lowest one rests first
     - The Terminal shows how long the Quatron of the Mobile Factory lasts
+  Optimizations:
+    - Data Assembler and Process Line: furnaces no longer search all recipes on every update
   Changes:
     - The old wireless Data Network can be switched on again with a startup setting
     - The Terminal of the Control Room supplies the Access Points there with Quatron from the Internal Quatron Cube
@@ -45,6 +47,11 @@ Date: 29/12/2026
     - Fluid Interactor: an empty tank can be selected as target
     - Matter Interactor: the target can be set back to the whole network
     - Added a missing name and description in the mod settings
+    - Resources Collector: "Auto" for fluids now uses its own setting instead of the one for ores
+    - Deep Storage: the buttons for Quality Cards work
+    - Jump Drive window: fixed an error with saved locations while the Mobile Factory is picked up
+    - Information window: the bar of a Deep Tank uses its maximum, an invalid Deep Storage no longer hides the others
+    - Fixed wrong titles and missing texts in some windows
 ---------------------------------------------------------------------------------------------------
 Version: 0.12.0
 Date: 26/04/2026
