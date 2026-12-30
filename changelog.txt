@@ -24,6 +24,7 @@ Date: 29/12/2026
     - Items that spoil are stored in age groups: only the oldest ones spoil, no longer the whole stock at once
     - Data Assembler and Process Line: machines take the oldest items first (or the freshest), and only as much as they use up in time
     - Data Assembler and Process Line: a reserve for breeding can be set, e.g. for bacteria
+    - Resources Collector: 4 module slots, the Mining Productivity research and its own quality now count like for a mining drill
     - Added the Stasis Card: items in a Deep Storage spoil slower, for Quatron (speed and price are map settings)
     - Added Crystallizer MK2 and MK3
     - Pocket Expansion now has 5 levels
@@ -52,6 +53,7 @@ Date: 29/12/2026
     - Fixed blueprints of a Data Assembler with a running furnace, missing machines and modules are filled in later
     - Changing a recipe or removing a machine of a Data Assembler returns the ingredients inside
     - Data Assembler: products of a better quality no longer get stuck with "Inside only", the Max also counts better qualities
+    - Resources Collector: ores keep their quality on the way into the storage
     - Data Assembler: burnt and spoiled fuel and spoiled science packs are taken out of the machines
     - Machines and modules keep their quality when they are installed in a Data Assembler
     - Fluid Interactor: an empty tank can be selected as target

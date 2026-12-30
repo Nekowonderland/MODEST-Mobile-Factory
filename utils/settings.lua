@@ -206,6 +206,7 @@ _mfRCLBorrowShare = 0.25
 _mfRCLRadius = 50
 _mfRCLFilterSlots = 5 -- Resources Collector priority filter: these Resources are collected first --
 _mfRCLTankSize = 10000
+_mfRCLModuleSlots = 4 -- Resources Collector module slots, see scripts/objects/collector-modules.lua --
 _mfOreCleanerResourcesPerExtraction = 19
 _mfOreCleanerExtractionTicks = 20
 _mfOreCleanerMaxDistance = 100

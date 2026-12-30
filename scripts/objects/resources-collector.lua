@@ -41,6 +41,7 @@ function RCL.new(ent)
 	t.lastUpdate = 0
 	t.lastScan = 0
 	t.consumption = 0
+	t.modules = {} -- see collector-modules.lua
 	t.collectOres = true
 	t.collectFluids = true
 	t.resourceFilters = {} -- [slot] = resource entity name, collected first (slot 1 first) --
@@ -102,12 +103,14 @@ end
 function RCL.itemTagsToContent(obj, tags)
 	obj.energyCharge = tags.charge or 0
 	obj.energyLevel = tags.purity or 1
+	RCL.tagsToModules(obj, tags.modules)
 end
 
 -- Content to Item Tags --
 function RCL.contentToItemTags(obj, tags)
-	if EI.energy(obj) > 0 then
-		tags.set_tag("Infos", {charge=EI.energy(obj), purity=EI.energyLevel(obj)})
+	local modules = RCL.modulesToTags(obj)
+	if EI.energy(obj) > 0 or modules ~= nil then
+		tags.set_tag("Infos", {charge=EI.energy(obj), purity=EI.energyLevel(obj), modules=modules})
 		tags.custom_description = {"", tags.prototype.localised_description, {"item-description.ResourcesCollectorC", math.floor(EI.energy(obj)), string.format("%.3f", EI.energyLevel(obj))}}
 	end
 end
@@ -167,7 +170,7 @@ function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
 		GUITable.vars.GUITitle.caption = {"gui-description.ResourcesCollector"}
 
 		-- Set the Main Frame Height --
-		mainFrame.style.height = 350
+		mainFrame.style.minimal_height = 350
 
 		-- Create the Information Frame --
 		local informationFrame = GAPI.addFrame(GUITable, "InformationFrame", mainFrame, "vertical", true)
@@ -184,6 +187,11 @@ function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
 
 		-- Create the Information Table --
 		GAPI.addTable(GUITable, "InformationTable", informationFrame, 1, true)
+
+		-- Create the Module Slots --
+		GAPI.addLabel(GUITable, "", informationFrame, {"gui-description.RCLModules"}, nil, {"gui-description.RCLModulesTT"}, false, nil, _mfLabelType.yellowTitle).style.top_margin = 6
+		GAPI.addFlow(GUITable, "R.C.L.Modules", informationFrame, "horizontal", true)
+		GUITable.vars["R.C.L.ModuleKey"] = nil
 
 		-- Create the Inventory Frame --
 		local inventoryFrame = GAPI.addFrame(GUITable, "InventoryFrame", mainFrame, "vertical", true)
@@ -364,16 +372,19 @@ function RCL.getTooltipInfos(obj, GUITable, mainFrame, justCreated)
 
 	-- Add the Quatron Charge --
     GAPI.addLabel(GUITable, "", informationTable, {"gui-description.QuatronCharge", Util.toRNumber(EI.energy(obj)) }, _mfOrange)
-	GAPI.addProgressBar(GUITable, "", informationTable, "", EI.energy(obj) .. "/" .. EI.maxEnergy(obj), false, _mfPurple, EI.energy(obj)/EI.maxEnergy(obj), 100)
+	GAPI.addProgressBar(GUITable, "", informationTable, "", math.floor(EI.energy(obj)) .. "/" .. EI.maxEnergy(obj), false, _mfPurple, EI.energy(obj)/EI.maxEnergy(obj), 100)
 
 	-- Create the Quatron Purity --
 	GAPI.addLabel(GUITable, "", informationTable, {"gui-description.Quatronlevel", string.format("%.3f", EI.energyLevel(obj))}, _mfOrange)
 	GAPI.addProgressBar(GUITable, "", informationTable, "", "", false, _mfPurple, EI.energyLevel(obj)/20, 100)
 
 	-- Create the Speed --
-	local speed = math.floor(((EI.energyLevel(obj) ^ _mfQuatronScalePower) + _mfOreCleanerResourcesPerExtraction) * EI.energyLevel(obj) * 3)
+	local effects = RCL.effects(obj)
+	local speed = math.floor(((EI.energyLevel(obj) ^ _mfQuatronScalePower) + _mfOreCleanerResourcesPerExtraction) * EI.energyLevel(obj) * 3 * effects.speed * (1 + effects.productivity))
 	local speedLabel = GAPI.addLabel(GUITable, "", informationTable, {"gui-description.RCLSpeed", speed}, _mfOrange)
 	speedLabel.style.top_margin = 10
+	RCL.addEffectLabels(obj, GUITable, informationTable)
+	RCL.updateModules(obj, GUITable)
 
 	-- Create the Resource Label --
 	GAPI.addLabel(GUITable, "", informationTable, {"", {"gui-description.RCLPathsCount"}, " [color=yellow]", table_size(obj.resourcesTable), "[/color]"}, _mfOrange)
@@ -486,7 +497,7 @@ function RCL.update(obj)
 	-- refilled when half of it is used, and at most _mfRCLBorrowShare of the AP's Quatron --
 	local ap = obj.networkAccessPoint
 	local level = math.max(1, math.floor(math.max(EI.energyLevel(obj) or 1, ap ~= nil and EI.energyLevel(ap) or 1)))
-	local need = 3 * level * (60 / _mfRCLUpdateTick) * _mfRCLBorrowSeconds
+	local need = 3 * RCL.effects(obj).consumption * level * (60 / _mfRCLUpdateTick) * _mfRCLBorrowSeconds
 	if ap ~= nil and valid(ap) and EI.energy(obj) < need / 2 then
 		local chargeToBorrow = math.floor(math.min(need - EI.energy(obj), EI.maxEnergy(obj) - EI.energy(obj), EI.energy(ap) * _mfRCLBorrowShare))
 		if chargeToBorrow > 0 then
@@ -605,17 +616,18 @@ function RCL.collectResources(obj)
 	-- Get the Energy Level --
 	local quatron = EI.energy(obj)
 
-    -- Calcule the amount of Resources to extract --
-    local toExtract = math.floor((EI.energyLevel(obj) ^ _mfQuatronScalePower) + _mfOreCleanerResourcesPerExtraction)
+	-- Modules, research and the quality of the Collector --
+	local effects = RCL.effects(obj)
+	local cost = 3 * effects.consumption
 
-    -- Get the Inventory --
-    local inv = obj.chest
+    -- Calcule the amount of Resources to extract --
+    local toExtract = RCL.carry(obj, "extract", math.floor((EI.energyLevel(obj) ^ _mfQuatronScalePower) + _mfOreCleanerResourcesPerExtraction) * effects.speed)
 
     -- Do the job for all Resources inside the Table --
     for _, resourcesPath in pairs(obj.resourcesTable) do
 
 		-- Stop if we are out of Quatron --
-		if quatron < 3 then
+		if quatron < cost then
 			obj.outOfQuatron = true
 			break
 		else
@@ -657,12 +669,12 @@ function RCL.collectResources(obj)
 			-- If this is an Item --
 			if product.type == "item" and obj.collectOres == true and math.random(0, 100) <= product.probability*100 then
 				-- Insert the Product inside the Inventory --
-				inserted = inv.insert({name=product.name, count=amount*resourcesExtracted})
+				inserted = RCL.insertOre(obj, product.name, RCL.carry(obj, product.name, amount * resourcesExtracted * (1 + effects.productivity)))
 			-- If this is a Fluid --
 			elseif product.type == "fluid" and obj.collectFluids == true and math.random(0, 100) <= product.probability*100 then
 				-- Insert the Fluid inside the Tank --
 				if obj.tank ~= nil then
-					inserted = obj.tank.insert_fluid({name=product.name, amount=(amount*resourcesExtracted)/10})
+					inserted = obj.tank.insert_fluid({name=product.name, amount=amount * resourcesExtracted * (1 + effects.productivity) / 10})
 					isFluid = true
 				end
 			end
@@ -684,11 +696,13 @@ function RCL.collectResources(obj)
         if added <= 0 then goto continue end
 
 		-- Increase the number of Extractions --
-		quatron = quatron - 3
+		quatron = quatron - cost
 
         -- Remove Resources from the Resources Path --
 		if resourcesPath.prototype.infinite_resource ~= true or isFluid == true then
-        	resourcesPath.amount = math.max(resourcesPath.amount - added, 1)
+			-- The bonus products come for free, a Collector of a better quality saves the field --
+			local drain = RCL.carry(obj, "drain", added / (1 + effects.productivity) * effects.drain)
+			resourcesPath.amount = math.max(resourcesPath.amount - drain, 1)
 		end
 
 		-- Remove the Resource Path if it is empty --
@@ -740,75 +754,36 @@ function RCL.sendOreToDN(obj)
 	-- Check the Target --
 	if target == nil then return end
 
+	-- Send Items of one quality to a storage, return the amount that is left --
+	local function send(store, method, entry, count)
+		local inserted = count > 0 and store[method](store, entry.name, count, entry.quality) or 0
+		if inserted > 0 then
+			inv.remove({name=entry.name, count=inserted, quality=entry.quality})
+			-- Create the Projectile --
+			RCL.createOreBeam(obj, entry.name, target)
+		end
+		return count - inserted
+	end
+
 	-- If the Selected Inventory is a Deep Storage --
 	if valid(obj.selectedInv) == true then
-		-- Get the Deep Storage --
 		local dsr = obj.selectedInv
 		-- Get the Deep Storage Item or Filter --
 		local itemName = dsr.inventoryItem or dsr.filter
-		-- Check the Name --
-		if itemName == nil then return end
-		-- Check if the Resource Collector Inventory has this item --
-		local itemCount = inv.get_item_count(itemName)
-		-- Try to send the Item count to the Deep Storage --
-		local inserted = dsr:addItem(itemName, math.min(itemCount, dsr:availableSpace()))
-		-- Remove the Items from the Inventory --
-		if inserted > 0 then
-			inv.remove({name=itemName, count=inserted})
-			-- Create the Projectile --
-			RCL.createOreBeam(obj, itemName, target)
+		for _, entry in ipairs(IS.inventoryEntries(inv)) do
+			if entry.name == itemName then send(dsr, "addItem", entry, entry.count) end
 		end
 	end
 
-	-- If the Selected Inventory is Auto --
-	if obj.selectedInv == -1 then
-		-- Get all Items inside the Resource Collector Inventory --
-		for item, count in pairs(Util.getContentsFlat(inv)) do
-			-- Check all Deep Storages --
+	-- Auto: all Deep Storages, Data Network: also the Internal Inventory --
+	if obj.selectedInv == -1 or obj.selectedInv == -2 then
+		for _, entry in ipairs(IS.inventoryEntries(inv)) do
+			local count = entry.count
 			for _, dsr in pairs(obj.dataNetwork.DSRTable) do
-				-- Try to send the Items to the Deep Storage --
-				local inserted = dsr:addItem(item, math.min(count, dsr:availableSpace()))
-				-- Remove the Items from the Inventory --
-				if inserted > 0 then
-					inv.remove({name=item, count=inserted})
-					-- Create the Projectile --
-					RCL.createOreBeam(obj, item, target)
-				end
-				-- Decrease the count --
-				count = count - inserted
+				if count <= 0 then break end
+				count = send(dsr, "addItem", entry, count)
 			end
-		end
-	end
-
-	-- If the Selected Inventory is Data Network --
-	if obj.selectedInv == -2 then
-		-- Get all Items inside the Ore Cleaner Inventory --
-		for item, count in pairs(Util.getContentsFlat(inv)) do
-			-- Check all Deep Storages --
-			for _, dsr in pairs(obj.dataNetwork.DSRTable) do
-				-- Try to send the Items to the Deep Storage --
-				local inserted = dsr:addItem(item, math.min(count, dsr:availableSpace()))
-				-- Remove the Items from the Inventory --
-				if inserted > 0 then
-					inv.remove({name=item, count=inserted})
-					-- Create the Projectile --
-					RCL.createOreBeam(obj, item, target)
-				end
-				-- Decrease the count --
-				count = count - inserted
-			end
-			-- Send to the Data Network if there are still Items left --
-			if count > 0 then
-				local inserted = obj.dataNetwork:addItems(item, count)
-				-- Remove the Items from the Inventory --
-				if inserted > 0 then
-					inv.remove({name=item, count=inserted})
-					-- Create the Projectile --
-					RCL.createOreBeam(obj, item, target)
-				end
-				-- Decrease the count --
-				count = count - inserted
-			end
+			if obj.selectedInv == -2 then send(obj.dataNetwork, "addItems", entry, count) end
 		end
 	end
 
@@ -896,6 +871,15 @@ function RCL.interaction(event, MFPlayer)
 		if ent ~= nil and ent.valid == true then
 			MFPlayer.ent.opened = ent
 		end
+		return
+	end
+
+	-- Module Slot --
+	if string.find(event.element.name, "R.C.L.ModuleSlot", 1, true) then
+		local obj = storage.objectsTable[event.element.tags.ID]
+		if obj == nil or RCL.valid(obj) == false then return end
+		RCL.moduleClicked(obj, event.element.tags.slot, getPlayer(MFPlayer.name))
+		GUI.updateAllGUIs(true)
 		return
 	end
 
