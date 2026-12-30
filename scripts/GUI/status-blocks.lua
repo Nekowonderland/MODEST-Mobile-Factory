@@ -238,3 +238,20 @@ function SB.setPowerRows(GUITable, info)
 		SB.setRow(GUITable, "Accumulators", info.reserve ~= nil and {"gui-description.DAValEmptyIn", text, SB.duration(info.reserve)} or text, info.accumulators / stored)
 	end
 end
+
+-------------------------------------------------- Flow of a storage --------------------------------------------------
+
+-- Items or fluid per second in and out, smoothed over some updates. The storage only counts --
+-- obj.movedIn / obj.movedOut, this is called once per update of the storage --
+function SB.updateFlow(obj)
+	local seconds = (game.tick - (obj.flowTick or game.tick)) / 60
+	obj.flowTick = game.tick
+	if seconds > 0 then
+		local weight = math.min(1, seconds / 8)
+		for flow, moved in pairs({flowIn="movedIn", flowOut="movedOut"}) do
+			local value = (obj[flow] or 0) * (1 - weight) + (obj[moved] or 0) / seconds * weight
+			obj[flow] = value >= 0.01 and value or 0
+		end
+	end
+	obj.movedIn, obj.movedOut = 0, 0
+end

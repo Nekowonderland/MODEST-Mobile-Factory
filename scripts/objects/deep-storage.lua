@@ -142,6 +142,7 @@ end
 function DSR:update()
 	-- Set the lastUpdate variable --
 	self.lastUpdate = game.tick
+	SB.updateFlow(self)
 	
 	-- Check the Validity --
 	if valid(self) == false then
@@ -157,114 +158,7 @@ function DSR:update()
 	rendering.draw_sprite{sprite=sprite, target=self.ent, surface=self.ent.surface, time_to_live=self.updateTick + 1, target_offset={0,-0.35}, render_layer=131}
 end
 
--- Tooltip Infos --
-function DSR:getTooltipInfos(GUITable, mainFrame, justCreated)
-
-
-	if justCreated == true then
-
-		-- Set the GUI Title --
-		GUITable.vars.GUITitle.caption = {"", {"gui-description.DeepStorage"}, " ", self.ID}
-
-		-- Create the Inventory Frame --
-		local inventoryFrame = GAPI.addFrame(GUITable, "InventoryFrame", mainFrame, "vertical", true)
-		inventoryFrame.style = "MFFrame1"
-		inventoryFrame.style.vertically_stretchable = true
-		inventoryFrame.style.left_padding = 3
-		inventoryFrame.style.right_padding = 3
-		inventoryFrame.style.left_margin = 3
-		inventoryFrame.style.right_margin = 3
-		inventoryFrame.style.width = 200
-
-		-- Add the Title --
-		GAPI.addSubtitle(GUITable, "", inventoryFrame, {"gui-description.Inventory"})
-
-		-- Create the Inventory Table --
-		GAPI.addTable(GUITable, "InventoryTable", inventoryFrame, 1, true)
-
-		-- Create the Settings Frame --
-		local settingsFrame = GAPI.addFrame(GUITable, "SettingsFrame", mainFrame, "vertical", true)
-		settingsFrame.style = "MFFrame1"
-		settingsFrame.style.vertically_stretchable = true
-		settingsFrame.style.left_padding = 3
-		settingsFrame.style.right_padding = 3
-		settingsFrame.style.right_margin = 3
-		settingsFrame.style.width = 160
-
-		-- Add the Title --
-		GAPI.addSubtitle(GUITable, "", settingsFrame, {"gui-description.Settings"})
-
-		-- Create the Filter Selection --
-		GAPI.addLabel(GUITable, "", settingsFrame, {"", {"gui-description.FilterSelect"}, ":"}, nil, {"gui-description.TargetedStorage"}, false, nil, _mfLabelType.yellowTitle)
-		local filter = GAPI.addFilter(GUITable, "D.S.R.Filter", settingsFrame, nil, true, "item", 40, {ID=self.ent.unit_number})
-		GUITable.vars.filter = filter
-
-		-- Create the Max amout Textfield --
-		GAPI.addLabel(GUITable, "", settingsFrame, {"gui-description.DSDTMaxItemsAmount"}, nil, {"gui-description.DSDTMaxItemsAmountTT"}, false, nil, _mfLabelType.yellowTitle)
-		local textfield = GAPI.addTextField(GUITable, "D.S.R.Max", settingsFrame, self.max, "", false, true, false, false, false, {ID=self.ent.unit_number})
-		textfield.style.bottom_margin = 5
-		textfield.style.width = 120
-
-	end
-
-	-- Get the Table --
-	local inventoryTable = GUITable.vars.InventoryTable
-
-	-- Clear the Table --
-	inventoryTable.clear()
-
-	self:migrate()
-
-	-- Get the Item Name --
-	local itemName = nil
-	if self.inventoryItem ~= nil then
-		itemName = Util.getLocItemName(self.inventoryItem)
-	elseif self.filter ~= nil then
-		itemName = Util.getLocItemName(self.filter)
-	else
-		itemName = {"gui-description.Empty"}
-	end
-
-	-- Create the Item Name Label --
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSDTItemName", itemName}, _mfOrange)
-
-	-- Create the Item Amount Label --
-	local text = {"gui-description.DSDTAmount", Util.toRNumber(self.inventoryCount or 0)}
-	if self.max ~= nil then
-		text = {"gui-description.DSDTAmount2", Util.toRNumber(self.inventoryCount or 0), Util.toRNumber(self.max)}
-	end
-	GAPI.addLabel(GUITable, "", inventoryTable, text, _mfOrange)
-
-	-- One line per stored quality --
-	for _, entry in pairs(self:contentList()) do
-		GAPI.addLabel(GUITable, "", inventoryTable, {"", IS.richText(self.inventoryItem, entry.quality), " ", Util.toRNumber(entry.count)}, _mfOrange)
-	end
-
-	-- Quality Cards (only when the game has more than one quality) --
-	if self:maxCards() > 0 or (self.cards or 0) > 0 then
-		local stored = #self:contentList()
-		local color = stored > self:qualitySlots() and _mfRed or _mfOrange
-		GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSRQualities", stored, self:qualitySlots()}, color, {"gui-description.DSRQualitiesTT"})
-		GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSRCards", self.cards or 0, self:maxCards()}, _mfOrange, {"gui-description.DSRQualitiesTT"})
-		-- Two buttons side by side, sized to fit the frame --
-		local flow = GAPI.addFlow(GUITable, "", inventoryTable, "horizontal")
-		flow.style.horizontal_spacing = 4
-		local add = GAPI.addSimpleButton(GUITable, "D.S.R.CardAdd", flow, {"gui-description.DSRCardAdd"}, {"gui-description.DSRCardAddTT"}, false, {ID=self.ent.unit_number})
-		local remove = GAPI.addSimpleButton(GUITable, "D.S.R.CardRemove", flow, {"gui-description.DSRCardRemove"}, {"gui-description.DSRCardRemoveTT"}, false, {ID=self.ent.unit_number})
-		for _, button in pairs({add, remove}) do
-			button.style.minimal_width = 0
-			button.style.width = 88
-		end
-	end
-
-	-- Create the Filter Label --
-	local filterName = self.filter ~= nil and Util.getLocItemName(self.filter) or {"gui-description.None"}
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSDTFilter", filterName}, _mfOrange)
-
-	-- Update the Filter --
-	GUITable.vars.filter.elem_value = self.filter
-
-end
+-- (Window: scripts/objects/storage-gui.lua) --
 
 -- Highest number of Quality Cards that make sense: one per extra quality of the game --
 function DSR:maxCards()
@@ -349,6 +243,7 @@ function DSR:addItem(name, count, quality, spoilPercent)
 		self:markIndexDirty()
 	end
 	self.inventoryCount = self.inventoryCount + inserted
+	self.movedIn = (self.movedIn or 0) + inserted
 	return inserted
 end
 
@@ -362,6 +257,7 @@ function DSR:getItem(name, count, quality)
 	local removed = math.min(count, entry.count)
 	local spoilPercent = IS.percentFromExpiry(name, quality, entry.expiry)
 	entry.count = entry.count - removed
+	self.movedOut = (self.movedOut or 0) + removed
 	self:recount()
 	return removed, spoilPercent
 end

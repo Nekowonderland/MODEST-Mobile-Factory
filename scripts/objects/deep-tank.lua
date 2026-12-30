@@ -83,6 +83,7 @@ end
 function DTK:update()
 	-- Set the lastUpdate variable --
 	self.lastUpdate = game.tick
+	SB.updateFlow(self)
 	
 	-- Check the Validity --
 	if valid(self) == false then
@@ -104,89 +105,7 @@ function DTK:update()
 	rendering.draw_sprite{sprite=sprite, target=self.ent, surface=self.ent.surface, time_to_live=self.updateTick + 1, target_offset={0,-0.35}, render_layer=131}
 end
 
--- Tooltip Infos --
-function DTK:getTooltipInfos(GUITable, mainFrame, justCreated)
-
-	if justCreated == true then
-
-		-- Set the GUI Title --
-		GUITable.vars.GUITitle.caption = {"", {"gui-description.DeepTank"}, " ", self.ID}
-
-		-- Create the Inventory Frame --
-		local inventoryFrame = GAPI.addFrame(GUITable, "InventoryFrame", mainFrame, "vertical", true)
-		inventoryFrame.style = "MFFrame1"
-		inventoryFrame.style.vertically_stretchable = true
-		inventoryFrame.style.left_padding = 3
-		inventoryFrame.style.right_padding = 3
-		inventoryFrame.style.left_margin = 3
-		inventoryFrame.style.right_margin = 3
-		inventoryFrame.style.width = 160
-
-		-- Add the Title --
-		GAPI.addSubtitle(GUITable, "", inventoryFrame, {"gui-description.Inventory"})
-
-		-- Create the Inventory Table --
-		GAPI.addTable(GUITable, "InventoryTable", inventoryFrame, 1, true)
-
-		-- Create the Settings Frame --
-		local settingsFrame = GAPI.addFrame(GUITable, "SettingsFrame", mainFrame, "vertical", true)
-		settingsFrame.style = "MFFrame1"
-		settingsFrame.style.vertically_stretchable = true
-		settingsFrame.style.left_padding = 3
-		settingsFrame.style.right_padding = 3
-		settingsFrame.style.right_margin = 3
-		settingsFrame.style.width = 160
-
-		-- Add the Title --
-		GAPI.addSubtitle(GUITable, "", settingsFrame, {"gui-description.Settings"})
-
-		-- Create the Filter Selection --
-		GAPI.addLabel(GUITable, "", settingsFrame, {"", {"gui-description.FilterSelect"}, ":"}, nil, {"gui-description.TargetedStorage"}, false, nil, _mfLabelType.yellowTitle)
-		local filter = GAPI.addFilter(GUITable, "D.T.Filter", settingsFrame, nil, true, "fluid", 40, {ID=self.ent.unit_number})
-		GUITable.vars.filter = filter
-
-		-- Create the Max amout Textfield --
-		GAPI.addLabel(GUITable, "", settingsFrame, {"gui-description.DSDTMaxFluidAmount"}, nil, {"gui-description.DSDTMaxFluidAmountTT"}, false, nil, _mfLabelType.yellowTitle)
-		local textfield = GAPI.addTextField(GUITable, "D.T.Max", settingsFrame, self.max, "", false, true, false, false, false, {ID=self.ent.unit_number})
-		textfield.style.bottom_margin = 5
-		textfield.style.width = 120
-
-		-- Create the Empty Tank Button --
-		local emptyButton = GAPI.addSimpleButton(GUITable, "D.T.Empty", settingsFrame, {"gui-description.DTKEmptyButton"}, {"gui-description.DTKEmptyButtonTT"}, false, {ID=self.ent.unit_number})
-		emptyButton.style.width = 120
-
-	end
-
-	-- Get the Table --
-	local inventoryTable = GUITable.vars.InventoryTable
-
-	-- Clear the Frame --
-	inventoryTable.clear()
-
-	-- Get the Fluid Name --
-	local fluidName = nil
-	if self.inventoryFluid ~= nil then
-		fluidName = Util.getLocFluidName(self.inventoryFluid)
-	elseif self.filter ~= nil then
-		fluidName = Util.getLocFluidName(self.filter)
-	else
-		fluidName = {"gui-description.Empty"}
-	end
-
-	-- Create the Fluid Name Label --
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSDTFluidName", fluidName}, _mfOrange)
-
-	-- Create the Fluid Amount Label --
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSDTAmount2", Util.toRNumber(self.inventoryCount or 0), Util.toRNumber(self.max or _dtMaxFluid)}, _mfOrange)
-
-	-- Create the Filter Label --
-	local filterName = self.filter ~= nil and Util.getLocFluidName(self.filter) or {"gui-description.None"}
-	GAPI.addLabel(GUITable, "", inventoryTable, {"gui-description.DSDTFilter", filterName}, _mfOrange)
-
-	-- Update the Filter --
-	GUITable.vars.filter.elem_value = self.filter
-
-end
+-- (Window: scripts/objects/storage-gui.lua) --
 
 -- Return the Fluid count present inside the Inventory --
 function DTK:hasFluid(name)
@@ -231,6 +150,7 @@ function DTK:addFluid(fluid)
         if added > 0 then
             self.inventoryTemperature = (self.inventoryTemperature * self.inventoryCount + added * (fluid.temperature or 15)) / (self.inventoryCount + added)
             self.inventoryCount = self.inventoryCount + added
+            self.movedIn = (self.movedIn or 0) + added
         end
 		return added
 	end
@@ -242,6 +162,7 @@ function DTK:getFluid(fluid)
 	if self.inventoryFluid ~= nil and self.inventoryFluid == fluid.name then
 		local removed = math.min(fluid.amount, self.inventoryCount)
 		self.inventoryCount = self.inventoryCount - removed
+		self.movedOut = (self.movedOut or 0) + removed
 		if self.inventoryCount == 0 then self.inventoryFluid = nil end
 		return removed
 	end
