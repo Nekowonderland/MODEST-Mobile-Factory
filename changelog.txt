@@ -26,6 +26,7 @@ Date: 29/12/2026
     - The Crystallizer and the Dimensional Furnace have module slots
   Gui:
     - New windows for the Data Assembler, Process Line, Access Points, Hubs, Terminals, Matter Interactor, Fluid Interactor, Dimensional Anchor, Deep Storage and Deep Tank
+    - Data Assembler and Process Line: the production table shows the stock of the Data Network, unused stock is yellow
     - The new windows show the state of the network, Quatron and energy, and the reason if something does not work
     - Dimensional Anchor: the most important level is now on top, the lowest one rests first
     - The Terminal shows how long the Quatron of the Mobile Factory lasts

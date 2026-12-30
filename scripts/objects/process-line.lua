@@ -541,9 +541,9 @@ end
 function DA:createProductionInfos(GUITable, parent)
 	if self.isLine then self:createBufferInfos(GUITable, parent) end
 	GAPI.addSubtitle(GUITable, "", parent, {"gui-description.PLBalance"})
-	local balance = GAPI.addTable(GUITable, "DA.BalanceTable", parent, 4, true)
-	balance.style.horizontal_spacing = 14
-	for column = 2, 4 do balance.style.column_alignments[column] = "right" end
+	local balance = GAPI.addTable(GUITable, "DA.BalanceTable", parent, 5, true)
+	balance.style.horizontal_spacing = 10
+	for column = 2, 5 do balance.style.column_alignments[column] = "right" end
 	GUITable.vars["DA.BalanceKeys"] = nil
 end
 
@@ -583,7 +583,7 @@ function DA:balance()
 	return list
 end
 
--- Resource | Need | Prod | From intern --
+-- Resource | Need | Prod | From intern | Stock (what the machines can take from the Data Network) --
 function DA:updateBalance(GUITable)
 	local content = GUITable.vars["DA.BalanceTable"]
 	if content == nil or content.valid == false then return end
@@ -593,14 +593,14 @@ function DA:updateBalance(GUITable)
 	if GUITable.vars["DA.BalanceKeys"] ~= keys then
 		GUITable.vars["DA.BalanceKeys"] = keys
 		content.clear()
-		for _, name in ipairs({"Resource", "Need", "Prod", "Intern"}) do
-			GAPI.addLabel(GUITable, "", content, {"gui-description.PLBalance" .. name}, _mfOrange, {"gui-description.PLBalanceTT"})
+		for _, name in ipairs({"Resource", "Need", "Prod", "Intern", "Stock"}) do
+			GAPI.addLabel(GUITable, "", content, {"gui-description.PLBalance" .. name}, _mfOrange, {name == "Stock" and "gui-description.PLBalanceStockTT" or "gui-description.PLBalanceTT"})
 		end
 		for _, r in ipairs(list) do
 			local name = prototypes[r.type][r.name].localised_name
 			local label = GAPI.addLabel(GUITable, "", content, {"", "[" .. r.type .. "=" .. r.name .. "] ", name}, _mfWhite, name)
-			label.style.maximal_width = 170
-			for _ = 1, 3 do
+			label.style.maximal_width = 140
+			for _ = 1, 4 do
 				local number = GAPI.addLabel(GUITable, "", content, "", _mfWhite)
 				number.style.minimal_width = 55
 				number.style.horizontal_align = "right"
@@ -608,13 +608,21 @@ function DA:updateBalance(GUITable)
 		end
 	end
 	local cells = content.children
+	local net = self.active and CN.view(self) or self.dataNetwork
 	for i, r in ipairs(list) do
-		cells[i * 4 + 2].caption = r.need > 0 and Util.toRNumber(r.need) or "-"
-		cells[i * 4 + 3].caption = r.prod > 0 and Util.toRNumber(r.prod) or "-"
-		cells[i * 4 + 4].caption = r.need > 0 and Util.toRNumber(r.intern) or "-"
+		cells[i * 5 + 2].caption = r.need > 0 and Util.toRNumber(r.need) or "-"
+		cells[i * 5 + 3].caption = r.prod > 0 and Util.toRNumber(r.prod) or "-"
+		cells[i * 5 + 4].caption = r.need > 0 and Util.toRNumber(r.intern) or "-"
 		-- Green: covered, yellow: made in the line, but not enough of it stays inside --
 		local covered = r.intern >= r.need * 0.9999
-		cells[i * 4 + 4].style.font_color = (r.need <= 0 or r.prod <= 0) and _mfWhite or covered and _mfGreen or _mfYellow
+		cells[i * 5 + 4].style.font_color = (r.need <= 0 or r.prod <= 0) and _mfWhite or covered and _mfGreen or _mfYellow
+		-- Yellow: old stock that is hardly used, the machines inside cover the whole need (calculated) --
+		local stock = net ~= nil and (r.type == "fluid" and net:hasFluid(r.name) or r.type == "item" and net:hasItem(r.name)) or 0
+		local unused = stock >= 1 and r.need > 0 and r.intern > 0 and covered
+		local cell = cells[i * 5 + 5]
+		cell.caption = stock >= 1 and Util.toRNumber(math.floor(stock)) or "-"
+		cell.style.font_color = unused and _mfYellow or _mfWhite
+		cell.tooltip = {unused and "gui-description.PLBalanceOldStockTT" or "gui-description.PLBalanceStockTT"}
 	end
 end
 
