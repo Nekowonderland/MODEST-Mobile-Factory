@@ -169,7 +169,10 @@ local function productName(product)
 	return proto ~= nil and proto.localised_name or product.name
 end
 
-local function icon(product) return "[" .. product.type .. "=" .. product.name .. "] " end
+local function icon(product)
+	if product.type == "item" then return IS.richText(product.name, product.quality) .. " " end
+	return "[" .. product.type .. "=" .. product.name .. "] "
+end
 
 -- Names of the materials the machine has too little of for the next craft (at most 2) --
 function DA:missingText(slot)
@@ -345,7 +348,7 @@ end
 
 -- Changes when a card needs other elements: folded out, materials, products --
 function DA:cardKey(slot, slotIndex)
-	local parts = {slot.guiOpen and "open" or "closed", tostring(slot.assemblerItemName), tostring(self:slotCount())}
+	local parts = {slot.guiOpen and "open" or "closed", tostring(slot.assemblerItemName), tostring(self:slotCount()), tostring(#self:qualities()), DA.slotQuality(slot)}
 	local inputs, outputs = self:getSlotIOInfo(slot)
 	for _, info in ipairs(inputs) do table.insert(parts, "<" .. info.type .. "/" .. info.name) end
 	for _, info in ipairs(outputs) do table.insert(parts, ">" .. info.type .. "/" .. info.name) end
@@ -364,11 +367,14 @@ function DA:addSlotPickers(GUITable, parent, slot, slotIndex)
 		local filter = GAPI.addFilter(GUITable, "D.A.ResourceFilter_" .. slotIndex, parent, "Select resource", false, "item", 32, tags)
 		if slot.resourceFilter then filter.elem_value = slot.resourceFilter end
 	elseif installed == false or ent.type ~= "lab" then
-		local filter = GAPI.addFilter(GUITable, "D.A.RecipeFilter_" .. slotIndex, parent, "Select recipe", false, "recipe", 32, tags)
+		-- Without another quality the plain picker of before --
+		local withQuality = self:usesQuality()
+		local function value(recipe, quality) return withQuality and {name=recipe, quality=IS.knownQuality(quality)} or recipe end
+		local filter = GAPI.addFilter(GUITable, "D.A.RecipeFilter_" .. slotIndex, parent, "Select recipe", false, withQuality and "recipe-with-quality" or "recipe", 32, tags)
 		filter.locked = not installed
 		local recipe = installed and DA.getRecipe(ent)
-		if recipe then filter.elem_value = recipe.name end
-		if not installed and slot.plan and slot.plan.recipe and prototypes.recipe[slot.plan.recipe] then filter.elem_value = slot.plan.recipe end
+		if recipe then filter.elem_value = value(recipe.name, DA.slotQuality(slot)) end
+		if not installed and slot.plan and slot.plan.recipe and prototypes.recipe[slot.plan.recipe] then filter.elem_value = value(slot.plan.recipe, slot.plan.data and slot.plan.data.recipeQuality) end
 		-- Only recipes the force has unlocked, in categories this machine can craft --
 		if installed then
 			local filters = {}
@@ -467,6 +473,7 @@ function DA:addSlotDetails(GUITable, card, slot, slotIndex)
 	end
 
 	for k, info in ipairs(inputs) do line("Input", k, info) end
+	self:addResourceQuality(GUITable, details, slot, slotIndex)
 	title = {"gui-description.DADetailMakes"}
 	local recipe = DA.slotRecipePrototype(slot)
 	for k, info in ipairs(outputs) do
@@ -494,6 +501,7 @@ function DA:addSlotDetails(GUITable, card, slot, slotIndex)
 			local limit = DA.productLimit(slot, info.name, recipe)
 			local field = GAPI.addTextField(GUITable, "D.A.LimitField_" .. slotIndex .. "_" .. k, maxFlow, limit and tostring(limit) or "", {"gui-description.DAMaxTT"}, false, true, false, false, false, tags)
 			field.style.width = 75
+			if info.type == "item" then self:addGoodFrom(GUITable, details, slot, slotIndex, k, info.name) end
 		end
 	end
 

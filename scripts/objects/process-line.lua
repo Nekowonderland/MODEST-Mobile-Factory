@@ -10,9 +10,15 @@
 
 local config = _mfNetworkConfig.line
 
+-- Normal items keep the plain name (old saves), the others get their quality added --
+local function bufferKey(name, quality)
+	quality = IS.quality(quality)
+	return quality == IS.defaultQuality and name or name .. "|" .. quality
+end
+
 function DA:initLine()
 	self.isLine = true
-	self.buffer = {items={}, fluids={}} -- items[name] = {count, expiry}, fluids[name] = {amount, temperature}
+	self.buffer = {items={}, fluids={}} -- items[bufferKey] = {count, expiry, name, quality}, fluids[name] = {amount, temperature}
 	self.bufferLimit = config.bufferDefault -- per product, fluids: x fluidFactor
 end
 
@@ -20,8 +26,21 @@ function DA:validateLine()
 	self.buffer = self.buffer or {items={}, fluids={}}
 	self.bufferLimit = self.bufferLimit or config.bufferDefault
 	self.lineNeedsCache = nil
-	for name, _ in pairs(self.buffer.items) do
-		if prototypes.item[name] == nil then self.buffer.items[name] = nil end
+	-- Removed items are gone, items of a removed quality become normal --
+	local lost = {}
+	for key, entry in pairs(self.buffer.items) do
+		entry.name = entry.name or key
+		if prototypes.item[entry.name] == nil then
+			self.buffer.items[key] = nil
+		elseif prototypes.quality[IS.quality(entry.quality)] == nil then
+			self.buffer.items[key] = nil
+			table.insert(lost, entry)
+		end
+	end
+	for _, entry in ipairs(lost) do
+		local normal = self.buffer.items[entry.name]
+		if normal ~= nil then normal.count = normal.count + entry.count
+		else self.buffer.items[entry.name] = {count=entry.count, name=entry.name, quality=IS.defaultQuality} end
 	end
 	for name, _ in pairs(self.buffer.fluids) do
 		if prototypes.fluid[name] == nil then self.buffer.fluids[name] = nil end
@@ -113,7 +132,9 @@ function DA:setBufferLimit(value)
 	self.bufferLimit = math.min(config.bufferMax, math.max(1, math.floor(value or config.bufferDefault)))
 end
 
--- Everything the stages consume: {["item/iron-plate"] = true, ...} --
+-- Everything the stages consume: {["item/iron-plate/normal"] = true, ["fluid/water/normal"] = true, ...} --
+local function needKey(type, name, quality) return type .. "/" .. name .. "/" .. IS.quality(quality) end
+
 function DA:lineNeeds()
 	if self.lineNeedsCache ~= nil then return self.lineNeedsCache end
 	local needs = {}
@@ -121,10 +142,15 @@ function DA:lineNeeds()
 		if slot.assemblerEnt ~= nil and slot.assemblerEnt.valid then
 			local recipe = DA.getRecipe(slot.assemblerEnt)
 			if slot.assemblerEnt.type ~= "furnace" then
-				for _, ingredient in pairs(recipe and recipe.ingredients or {}) do needs[ingredient.type .. "/" .. ingredient.name] = true end
+				local quality = DA.slotQuality(slot)
+				for _, ingredient in pairs(recipe and recipe.ingredients or {}) do needs[needKey(ingredient.type, ingredient.name, ingredient.type == "item" and quality or nil)] = true end
 			end
-			if slot.resourceFilter ~= nil then needs["item/" .. slot.resourceFilter] = true end
-			if slot.fuelFilter ~= nil then needs["item/" .. slot.fuelFilter] = true end
+			if slot.resourceFilter ~= nil then
+				for _, quality in ipairs(self:qualities()) do
+					if DA.takesQuality(slot, quality) then needs[needKey("item", slot.resourceFilter, quality)] = true end
+				end
+			end
+			if slot.fuelFilter ~= nil then needs[needKey("item", slot.fuelFilter)] = true end
 		end
 	end
 	self.lineNeedsCache = needs
@@ -132,13 +158,14 @@ function DA:lineNeeds()
 end
 
 -- Store Items or fluid, return the amount that fits --
-function DA:bufferAddItem(name, count, spoil)
-	local entry = self.buffer.items[name]
+function DA:bufferAddItem(name, count, quality, spoil)
+	local key = bufferKey(name, quality)
+	local entry = self.buffer.items[key]
 	local added = math.min(count, self.bufferLimit - (entry and entry.count or 0))
 	if added <= 0 then return 0 end
-	local expiry = IS.expiryFromPercent(name, nil, spoil)
+	local expiry = IS.expiryFromPercent(name, quality, spoil)
 	if entry == nil then
-		self.buffer.items[name] = {count=added, expiry=expiry}
+		self.buffer.items[key] = {count=added, expiry=expiry, name=name, quality=IS.quality(quality)}
 	else
 		entry.expiry = IS.blendExpiry(entry.expiry, entry.count, expiry, added)
 		entry.count = entry.count + added
@@ -169,25 +196,27 @@ function BufferView:itemBudget() return math.huge end
 function BufferView:fluidBudget() return math.huge end
 
 function BufferView:hasItem(name, quality)
-	local entry = IS.quality(quality) == IS.defaultQuality and self.items[name] or nil
+	local entry = self.items[bufferKey(name, quality)]
 	return entry and entry.count or 0
 end
 
 function BufferView:getItem(name, count, quality)
 	count = math.min(count, self:hasItem(name, quality))
 	if count <= 0 then return 0, 0 end
-	local entry = self.items[name]
-	local spoil = IS.percentFromExpiry(name, nil, entry.expiry)
+	local key = bufferKey(name, quality)
+	local entry = self.items[key]
+	local spoil = IS.percentFromExpiry(name, quality, entry.expiry)
 	entry.count = entry.count - count
-	if entry.count <= 0 then self.items[name] = nil end
+	if entry.count <= 0 then self.items[key] = nil end
 	return count, spoil
 end
 
 -- Items the machine refused: back without a limit --
-function BufferView:returnItems(name, count, _, spoil)
-	local entry = self.items[name]
+function BufferView:returnItems(name, count, quality, spoil)
+	local key = bufferKey(name, quality)
+	local entry = self.items[key]
 	if entry ~= nil then entry.count = entry.count + count
-	else self.items[name] = {count=count, expiry=IS.expiryFromPercent(name, nil, spoil)} end
+	else self.items[key] = {count=count, expiry=IS.expiryFromPercent(name, quality, spoil), name=name, quality=IS.quality(quality)} end
 	return count
 end
 
@@ -205,29 +234,37 @@ function BufferView:getFluid(name, amount)
 	return amount, entry.temperature
 end
 
--- Does a product of this stage go into the buffer? --
-local function keepsInside(slot, type, name, needs)
-	local mode = DA.productMode(slot, name)
-	return mode == "internal" or ((mode == "auto" or mode == "overflow") and needs[type .. "/" .. name] == true)
+-- Does a product of this stage go into the buffer? Items: of this quality --
+local function keepsInside(slot, type, name, needs, quality)
+	local mode = DA.itemMode(slot, name, quality)
+	return mode == "internal" or ((mode == "auto" or mode == "overflow") and needs[needKey(type, name, quality)] == true)
 end
 
--- Everything the buffer can hold, in stage order (plus leftovers of an old recipe): {{type, name}, ...} --
+-- Everything the buffer can hold, in stage order (plus leftovers of an old recipe): {{type, name, quality}, ...} --
 function DA:bufferProducts()
 	local list, known = {}, {}
-	local function add(type, name)
-		if known[type .. "/" .. name] then return end
-		known[type .. "/" .. name] = true
-		table.insert(list, {type=type, name=name})
+	local function add(type, name, quality)
+		local key = needKey(type, name, quality)
+		if known[key] then return end
+		known[key] = true
+		table.insert(list, {type=type, name=name, quality=quality})
 	end
 	local needs = self:lineNeeds()
 	for i = 1, self:slotCount() do
 		local slot = self.slots[i]
 		local recipe = slot ~= nil and DA.slotRecipePrototype(slot) or nil
 		for _, product in pairs(recipe and recipe.products or {}) do
-			if (product.type == "item" or product.type == "fluid") and keepsInside(slot, product.type, product.name, needs) then add(product.type, product.name) end
+			if product.type == "fluid" and keepsInside(slot, "fluid", product.name, needs) then add("fluid", product.name) end
+			if product.type == "item" then
+				-- The quality of the recipe, better ones only if a stage wants them --
+				local own = DA.slotQuality(slot)
+				for _, quality in ipairs(self:qualities()) do
+					if IS.qualityLevel(quality) >= IS.qualityLevel(own) and (quality == own or needs[needKey("item", product.name, quality)]) and keepsInside(slot, "item", product.name, needs, quality) then add("item", product.name, quality) end
+				end
+			end
 		end
 	end
-	for name, _ in pairs(self.buffer.items) do add("item", name) end
+	for key, entry in pairs(self.buffer.items) do add("item", entry.name or key, IS.quality(entry.quality)) end
 	for name, _ in pairs(self.buffer.fluids) do add("fluid", name) end
 	return list
 end
@@ -238,10 +275,10 @@ function DA:stageToBuffer(slot, needs)
 	local outInv = DA.outputInv(ent)
 	for i = 1, outInv and #outInv or 0 do
 		local stack = outInv[i]
-		if stack.valid_for_read and keepsInside(slot, "item", stack.name, needs) then
+		if stack.valid_for_read then
 			local quality, spoil = IS.stackInfos(stack)
-			if quality == IS.defaultQuality and IS.isPlainStack(stack) then
-				local added = self:bufferAddItem(stack.name, stack.count, spoil)
+			if keepsInside(slot, "item", stack.name, needs, quality) and IS.isPlainStack(stack) then
+				local added = self:bufferAddItem(stack.name, stack.count, quality, spoil)
 				if added > 0 then
 					DA.countProduced(slot, stack.name, added)
 					if added >= stack.count then stack.clear() else stack.count = stack.count - added end
@@ -273,8 +310,9 @@ end
 
 -- Put the whole buffer into the Data Network (the line is removed) --
 function DA:returnBuffer()
-	for name, entry in pairs(self.buffer.items) do
-		self:storeItems(name, entry.count, nil, IS.percentFromExpiry(name, nil, entry.expiry))
+	for key, entry in pairs(self.buffer.items) do
+		local name = entry.name or key
+		self:storeItems(name, entry.count, entry.quality, IS.percentFromExpiry(name, entry.quality, entry.expiry))
 	end
 	for name, entry in pairs(self.buffer.fluids) do
 		self.dataNetwork:addFluid(name, entry.amount, entry.temperature)
@@ -313,11 +351,11 @@ function DA:lineCompleteUpdate()
 	for _, slot in pairs(self.slots) do self:applyScale(slot) end
 	self.updateTick = self:lineUpdateTick()
 	-- Spoiled Items turn into their spoil result --
-	for name, entry in pairs(self.buffer.items) do
+	for key, entry in pairs(self.buffer.items) do
 		if IS.isExpired(entry.expiry) then
-			self.buffer.items[name] = nil
-			local result = IS.spoilResult(name)
-			if result ~= nil then self:storeItems(result, entry.count) end
+			self.buffer.items[key] = nil
+			local result = IS.spoilResult(entry.name or key)
+			if result ~= nil then self:storeItems(result, entry.count, entry.quality) end
 		end
 	end
 	-- Left over from an old recipe: nobody takes it and no stage keeps it inside --
@@ -328,17 +366,23 @@ function DA:lineCompleteUpdate()
 	for _, slot in pairs(self.slots) do
 		local recipe = DA.slotRecipePrototype(slot)
 		for _, product in pairs(recipe and recipe.products or {}) do
-			if product.name ~= nil and DA.productMode(slot, product.name) == "internal" then keep[product.type .. "/" .. product.name] = true end
+			if product.type == "fluid" and DA.productMode(slot, product.name) == "internal" then keep[needKey("fluid", product.name)] = true end
+			if product.type == "item" then
+				for _, quality in ipairs(self:qualities()) do
+					if DA.itemMode(slot, product.name, quality) == "internal" then keep[needKey("item", product.name, quality)] = true end
+				end
+			end
 		end
 	end
-	for name, entry in pairs(self.buffer.items) do
-		if keep["item/" .. name] == nil and net:canAcceptItem(name, entry.count) then
-			entry.count = entry.count - net:addItems(name, entry.count, nil, IS.percentFromExpiry(name, nil, entry.expiry))
-			if entry.count <= 0 then self.buffer.items[name] = nil end
+	for key, entry in pairs(self.buffer.items) do
+		local name, quality = entry.name or key, IS.quality(entry.quality)
+		if keep[needKey("item", name, quality)] == nil and net:canAcceptItem(name, entry.count, quality) then
+			entry.count = entry.count - net:addItems(name, entry.count, quality, IS.percentFromExpiry(name, quality, entry.expiry))
+			if entry.count <= 0 then self.buffer.items[key] = nil end
 		end
 	end
 	for name, entry in pairs(self.buffer.fluids) do
-		if keep["fluid/" .. name] == nil and net:canAcceptFluid(name, entry.amount) then
+		if keep[needKey("fluid", name)] == nil and net:canAcceptFluid(name, entry.amount) then
 			entry.amount = entry.amount - net:addFluid(name, entry.amount, entry.temperature)
 			if entry.amount <= 0.0001 then self.buffer.fluids[name] = nil end
 		end
@@ -553,9 +597,9 @@ end
 function DA:balance()
 	local list, rows = {}, {}
 	local function row(info)
-		local key = info.type .. "/" .. info.name
+		local key = needKey(info.type, info.name, info.quality)
 		if rows[key] == nil then
-			rows[key] = {type=info.type, name=info.name, need=0, prod=0, inside=0}
+			rows[key] = {type=info.type, name=info.name, quality=IS.quality(info.quality), key=key, need=0, prod=0, inside=0}
 			table.insert(list, rows[key])
 		end
 		return rows[key]
@@ -571,10 +615,10 @@ function DA:balance()
 					r.need = r.need + info.exact
 				end
 			end
-			for _, info in ipairs(outputs) do
+			for _, info in ipairs(self:splitOutputs(slot, outputs)) do
 				local r = row(info)
 				r.prod = r.prod + info.exact
-				local mode = DA.productMode(slot, info.name)
+				local mode = DA.itemMode(slot, info.name, info.quality)
 				if mode ~= "network" and mode ~= "void" then r.inside = r.inside + info.exact end
 			end
 		end
@@ -589,7 +633,7 @@ function DA:updateBalance(GUITable)
 	if content == nil or content.valid == false then return end
 	local list = self:balance()
 	local keys = ""
-	for _, r in ipairs(list) do keys = keys .. r.type .. "/" .. r.name .. ";" end
+	for _, r in ipairs(list) do keys = keys .. r.key .. ";" end
 	if GUITable.vars["DA.BalanceKeys"] ~= keys then
 		GUITable.vars["DA.BalanceKeys"] = keys
 		content.clear()
@@ -598,7 +642,7 @@ function DA:updateBalance(GUITable)
 		end
 		for _, r in ipairs(list) do
 			local name = prototypes[r.type][r.name].localised_name
-			local label = GAPI.addLabel(GUITable, "", content, {"", "[" .. r.type .. "=" .. r.name .. "] ", name}, _mfWhite, name)
+			local label = GAPI.addLabel(GUITable, "", content, {"", r.type == "item" and IS.richText(r.name, r.quality) or "[fluid=" .. r.name .. "]", " ", name}, _mfWhite, name)
 			label.style.maximal_width = 140
 			for _ = 1, 4 do
 				local number = GAPI.addLabel(GUITable, "", content, "", _mfWhite)
@@ -617,7 +661,7 @@ function DA:updateBalance(GUITable)
 		local covered = r.intern >= r.need * 0.9999
 		cells[i * 5 + 4].style.font_color = (r.need <= 0 or r.prod <= 0) and _mfWhite or covered and _mfGreen or _mfYellow
 		-- Yellow: old stock that is hardly used, the machines inside cover the whole need (calculated) --
-		local stock = net ~= nil and (r.type == "fluid" and net:hasFluid(r.name) or r.type == "item" and net:hasItem(r.name)) or 0
+		local stock = net ~= nil and (r.type == "fluid" and net:hasFluid(r.name) or r.type == "item" and net:hasItem(r.name, r.quality)) or 0
 		local unused = stock >= 1 and r.need > 0 and r.intern > 0 and covered
 		local cell = cells[i * 5 + 5]
 		cell.caption = stock >= 1 and Util.toRNumber(math.floor(stock)) or "-"
@@ -633,7 +677,7 @@ function DA:updateBufferInfos(GUITable)
 	if content == nil or content.valid == false then return end
 	local products = self:bufferProducts()
 	local keys = ""
-	for _, product in ipairs(products) do keys = keys .. product.type .. "/" .. product.name .. ";" end
+	for _, product in ipairs(products) do keys = keys .. needKey(product.type, product.name, product.quality) .. ";" end
 	if GUITable.vars["DA.BufferKeys"] ~= keys then
 		GUITable.vars["DA.BufferKeys"] = keys
 		content.clear()
@@ -649,9 +693,9 @@ function DA:updateBufferInfos(GUITable)
 			local entry = self.buffer.fluids[product.name]
 			amount, limit = entry and entry.amount or 0, limit * config.fluidFactor
 		else
-			local entry = self.buffer.items[product.name]
+			local entry = self.buffer.items[bufferKey(product.name, product.quality)]
 			amount = entry and entry.count or 0
 		end
-		content.children[i].caption = "[" .. product.type .. "=" .. product.name .. "] " .. Util.toRNumber(math.floor(amount)) .. " / " .. Util.toRNumber(limit)
+		content.children[i].caption = (product.type == "item" and IS.richText(product.name, product.quality) or "[fluid=" .. product.name .. "]") .. " " .. Util.toRNumber(math.floor(amount)) .. " / " .. Util.toRNumber(limit)
 	end
 end

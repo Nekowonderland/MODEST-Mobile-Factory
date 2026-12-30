@@ -18,6 +18,9 @@ Date: 29/12/2026
     - Data Assembler: the destination (network, inside, overflow, destroyed) and a maximum can be set for every product
     - Data Assembler and Process Line: the order of the machines is their priority and can be changed
     - Laboratories can be used inside the Data Assembler
+    - Data Assembler and Process Line: recipes can be made in a chosen quality, furnaces and recyclers take resources up to a chosen quality
+    - Data Assembler and Process Line: products can be treated differently from a chosen quality on, good ones are never destroyed
+    - Process Line: the internal buffer keeps every quality separately
     - Added Crystallizer MK2 and MK3
     - Pocket Expansion now has 5 levels
     - Gun Deck: the options window can switch back to the old scripted shooting and place turrets on the outside
@@ -44,6 +47,7 @@ Date: 29/12/2026
     - The equipment grid is kept when the Mobile Factory is picked up or refused
     - Fixed blueprints of a Data Assembler with a running furnace, missing machines and modules are filled in later
     - Changing a recipe or removing a machine of a Data Assembler returns the ingredients inside
+    - Data Assembler: products of a better quality no longer get stuck with "Inside only", the Max also counts better qualities
     - Machines and modules keep their quality when they are installed in a Data Assembler
     - Fluid Interactor: an empty tank can be selected as target
     - Matter Interactor: the target can be set back to the whole network

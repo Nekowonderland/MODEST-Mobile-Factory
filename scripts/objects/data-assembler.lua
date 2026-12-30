@@ -304,6 +304,7 @@ function DA:update()
     -- Complete update: find NAP, set active state
     if game.tick - self.lastCompleteUpdate >= self.completeUpdateTick then
         self.lastCompleteUpdate = game.tick
+        self.qualityList = nil
         CN.updateAccessPoint(self)
         if CN.isPowered(self.networkAccessPoint) then
             self:setActive(true)
@@ -615,14 +616,15 @@ end
 
 -- Change the recipe. The ingredients of the old one go to the Data Network, modules the new --
 -- recipe doesn't allow to the player --
-function DA:setSlotRecipe(slot, recipeName, player)
+-- quality: nil = normal --
+function DA:setSlotRecipe(slot, recipeName, player, quality)
     local ent = slot.assemblerEnt
     self:storeMachineContent(ent)
     local modInv = DA.moduleInv(ent)
     local before = IS.inventoryEntries(modInv)
     local ejected = {}
     -- The return value also holds the ingredients of the running craft --
-    for _, item in pairs(ent.set_recipe(recipeName) or {}) do
+    for _, item in pairs(ent.set_recipe(recipeName, recipeName ~= nil and quality or nil) or {}) do
         ejected[item.name .. "/" .. IS.quality(item.quality)] = item
     end
     for _, entry in pairs(before) do
@@ -665,7 +667,10 @@ function DA:internalItemNeed(slot, name, quality, net)
     end
     -- Furnace: only the selected resource --
     if ent.type == "furnace" then
-        if slot.resourceFilter ~= name or quality ~= IS.defaultQuality then return 0 end
+        if slot.resourceFilter ~= name or DA.takesQuality(slot, quality) == false then return 0 end
+        -- One quality at a time --
+        local inside, current = self:nextResourceQuality(slot, inputInv, net)
+        if current > 0 and inside ~= quality then return 0 end
         local recipe = DA.getRecipe(ent) or DA.furnaceRecipeForResource(ent, name)
         if self:slotLimitReached(slot, recipe, net) then return 0 end
         local target = 50
@@ -674,7 +679,7 @@ function DA:internalItemNeed(slot, name, quality, net)
                 if ingredient.type == "item" and ingredient.name == name then target = ingredient.amount * 4 break end
             end
         end
-        return target - inputInv.get_item_count(name), inputInv
+        return target - current, inputInv
     end
     -- Assembler: recipe ingredient of the same quality --
     local recipe, recipeQuality = slotRecipe(slot)
@@ -702,7 +707,7 @@ function DA:routeInternal(net)
         if outInv ~= nil then
             for i = 1, #outInv do
                 local stack = outInv[i]
-                local mode = stack.valid_for_read and DA.productMode(producer, stack.name) or nil
+                local mode = stack.valid_for_read and DA.itemMode(producer, stack.name, IS.stackInfos(stack)) or nil
                 for _, consumer in pairs(mode ~= "network" and mode ~= "void" and slots or {}) do
                     if stack.valid_for_read == false then break end
                     if consumer ~= producer then
@@ -805,7 +810,7 @@ function DA:processSlotOutput(slot, net)
         local stack = outInv[i]
         if stack.valid_for_read then
             local quality, spoil = IS.stackInfos(stack)
-            local mode = DA.productMode(slot, stack.name)
+            local mode = DA.itemMode(slot, stack.name, quality)
             local limit = mode == "overflow" and DA.productLimit(slot, stack.name, recipe) or nil
             local excess = limit ~= nil and stack.count - math.max(0, limit - net:hasItem(stack.name, quality)) or 0
             if excess > 0 and excess < stack.count then
@@ -818,8 +823,7 @@ function DA:processSlotOutput(slot, net)
                 DA.countProduced(slot, stack.name, stack.count)
                 self:payVoid(stack.count)
                 stack.clear()
-            -- A Process Line can't use products of another quality itself: never keep them inside --
-            elseif (mode ~= "internal" or (self.isLine and quality ~= IS.defaultQuality)) and net:canAcceptItem(stack.name, stack.count, quality) then
+            elseif mode ~= "internal" and net:canAcceptItem(stack.name, stack.count, quality) then
                 -- addItems() may only take part of the stack if storage is nearly full (or
                 -- the cable bandwidth is used up); only clear/report what actually got
                 -- transferred, keep the rest queued.
@@ -851,7 +855,7 @@ function DA:slotLimitReached(slot, recipe, net)
         if limit ~= nil then
             local mode = DA.productMode(slot, product.name)
             if mode == "auto" or mode == "network" then
-                local stock = product.type == "fluid" and net:hasFluid(product.name) or net:hasItem(product.name)
+                local stock = product.type == "fluid" and net:hasFluid(product.name) or self:productStock(slot, product.name, net)
                 if stock >= limit then return true, product, stock, limit end
             end
         end
@@ -861,19 +865,20 @@ end
 
 -- Take count Items from the network and insert them into inv, keeping their spoil state. --
 -- Anything the inventory refuses goes straight back into the network. Return the amount inserted --
-function DA.pullItems(net, inv, name, count)
+function DA.pullItems(net, inv, name, count, quality)
+    quality = IS.quality(quality)
     -- Never take more than fits: a buffer target (ingredient.amount * 4) can be larger than the
     -- machine's input slot (e.g. 4 x 460 plates > 1024). Without this cap the DA pulled, failed to
     -- insert and returned the items every update, burning the whole bandwidth budget for nothing
     -- and starving the slots below (furnaces stayed empty with 12k ore in the network) --
-    local ok, fits = pcall(inv.get_insertable_count, name)
+    local ok, fits = pcall(inv.get_insertable_count, {name=name, quality=quality})
     if ok and fits ~= nil then count = math.min(count, fits) end
     if count <= 0 then return 0 end
-    local removed, spoil = net:getItem(name, count)
+    local removed, spoil = net:getItem(name, count, quality)
     if removed <= 0 then return 0 end
-    local inserted = inv.insert(IS.stackDef(name, removed, nil, spoil))
+    local inserted = inv.insert(IS.stackDef(name, removed, quality, spoil))
     if inserted < removed then
-        net:returnItems(name, removed - inserted, nil, spoil)
+        net:returnItems(name, removed - inserted, quality, spoil)
     end
     return inserted
 end
@@ -887,7 +892,7 @@ function DA:processSlotInput(slot, net)
         self:processFurnaceResource(slot, net)
         return
     end
-    local recipe = DA.getRecipe(slot.assemblerEnt)
+    local recipe, quality = slotRecipe(slot)
     if recipe == nil then return end
     -- Limit: stop feeding ingredients if DN already has enough of the primary output
     if self:slotLimitReached(slot, recipe, net) then return end
@@ -901,9 +906,10 @@ function DA:processSlotInput(slot, net)
     local totalNeed = 0
     for _, ingredient in pairs(recipe.ingredients) do
         if ingredient.type == "item" then
-            local inInput = inputInv.get_item_count(ingredient.name)
+            local item = {name=ingredient.name, quality=quality}
+            local inInput = inputInv.get_item_count(item)
             local target = ingredient.amount * crafts
-            local needed = math.min(target - inInput, net:hasItem(ingredient.name), inputInv.get_insertable_count(ingredient.name))
+            local needed = math.min(target - inInput, net:hasItem(ingredient.name, quality), inputInv.get_insertable_count(item))
             if needed > 0 then
                 table.insert(needs, {name=ingredient.name, needed=needed, weight=ingredient.amount})
                 totalNeed = totalNeed + ingredient.amount
@@ -917,7 +923,7 @@ function DA:processSlotInput(slot, net)
         if budget < math.huge then
             toInsert = math.min(toInsert, math.max(1, math.floor(budget * need.weight / totalNeed)))
         end
-        local inserted = DA.pullItems(net, inputInv, need.name, toInsert)
+        local inserted = DA.pullItems(net, inputInv, need.name, toInsert, quality)
         if inserted > 0 and net.isBuffer ~= true then
             self.ent.force.get_item_production_statistics(self.ent.surface).on_flow(need.name, -inserted)
         end
@@ -969,7 +975,7 @@ function DA:processFurnaceResource(slot, net)
     local inputInv = DA.inputInv(slot.assemblerEnt)
     if inputInv == nil then return end
 
-    local current = inputInv.get_item_count(slot.resourceFilter)
+    local quality, current = self:nextResourceQuality(slot, inputInv, net)
     local proto = prototypes.item[slot.resourceFilter]
     -- Buffer size: once a recipe is detected, only keep a few craft cycles' worth (same
     -- pattern as assemblers' ingredient.amount * 4) instead of a full item stack - a full
@@ -989,10 +995,10 @@ function DA:processFurnaceResource(slot, net)
     local needed = target - current
     if needed <= 0 then return end
 
-    local toInsert = math.min(needed, net:hasItem(slot.resourceFilter), net:itemBudget())
+    local toInsert = math.min(needed, net:hasItem(slot.resourceFilter, quality), net:itemBudget())
     if toInsert <= 0 then return end
 
-    local inserted = DA.pullItems(net, inputInv, slot.resourceFilter, toInsert)
+    local inserted = DA.pullItems(net, inputInv, slot.resourceFilter, toInsert, quality)
     if inserted > 0 and net.isBuffer ~= true then
         self.ent.force.get_item_production_statistics(self.ent.surface).on_flow(slot.resourceFilter, -inserted)
     end
@@ -1355,13 +1361,20 @@ function DA:validate()
         end
         -- Migrate from the old single-scalar producedCount to a per-item/fluid breakdown
         if slot.producedCounts == nil then slot.producedCounts = {} end
-        -- Products of removed mods --
+        -- Items of removed mods --
+        if slot.resourceFilter ~= nil and prototypes.item[slot.resourceFilter] == nil then slot.resourceFilter = nil end
+        if slot.fuelFilter ~= nil and prototypes.item[slot.fuelFilter] == nil then slot.fuelFilter = nil end
         for _, list in pairs({slot.productModes or {}, slot.limits or {}}) do
             for name, _ in pairs(list) do
                 if prototypes.item[name] == nil and prototypes.fluid[name] == nil then list[name] = nil end
             end
         end
     end
+    local icon = DA._normalizeProductIcon(self.productIcon)
+    if icon ~= nil and prototypes[icon.type] ~= nil and prototypes[icon.type][icon.name] == nil then
+        self:setProductIcon(nil)
+    end
+    self:validateQuality()
     if self.isLine then self:validateLine() end
 end
 
@@ -1437,7 +1450,8 @@ function DA:getSlotIOInfo(slot)
     if isFurnace then
         if slot.resourceFilter ~= nil then
             local inputInv = DA.inputInv(slot.assemblerEnt)
-            local buffer = inputInv and inputInv.get_item_count(slot.resourceFilter) or 0
+            local buffer = 0
+            for _, count in pairs(inputInv and inputInv.get_item_quality_counts(slot.resourceFilter) or {}) do buffer = buffer + count end
             local rate, exact = 0, 0
             if recipe ~= nil then
                 for _, ingredient in pairs(recipe.ingredients) do
@@ -1452,12 +1466,13 @@ function DA:getSlotIOInfo(slot)
         end
     elseif recipe ~= nil then
         local inputInv = DA.inputInv(slot.assemblerEnt)
+        local quality = DA.slotQuality(slot)
         for _, ingredient in pairs(recipe.ingredients) do
             local exact = craftsPerMin * ingredient.amount
             local rate = math.floor(exact * 10) / 10
             if ingredient.type == "item" then
-                local buffer = inputInv and inputInv.get_item_count(ingredient.name) or 0
-                table.insert(inputs, {type="item", name=ingredient.name, rate=rate, exact=exact, amount=buffer})
+                local buffer = inputInv and inputInv.get_item_count{name=ingredient.name, quality=quality} or 0
+                table.insert(inputs, {type="item", name=ingredient.name, quality=quality, rate=rate, exact=exact, amount=buffer})
             elseif ingredient.type == "fluid" then
                 local buffer = slot.assemblerEnt.get_fluid_count(ingredient.name)
                 table.insert(inputs, {type="fluid", name=ingredient.name, rate=rate, exact=exact, amount=buffer})
@@ -1472,7 +1487,7 @@ function DA:getSlotIOInfo(slot)
             local exact = craftsPerMin * averageAmount(product, bonus)
             local rate = math.floor(exact * 10) / 10
             local total = (slot.producedCounts and slot.producedCounts[product.name]) or 0
-            table.insert(outputs, {type=product.type, name=product.name, rate=rate, exact=exact, amount=total})
+            table.insert(outputs, {type=product.type, name=product.name, quality=product.type == "item" and DA.slotQuality(slot) or nil, rate=rate, exact=exact, amount=total})
         end
     end
 
@@ -1490,13 +1505,13 @@ function DA:networkDemand()
     for _, slot in pairs(self.slots or {}) do
         local inputs, outputs = self:getSlotIOInfo(slot)
         for _, info in pairs(inputs) do
-            local key = info.type .. "/" .. info.name
+            local key = info.type .. "/" .. info.name .. "/" .. IS.quality(info.quality)
             consumed[key] = (consumed[key] or 0) + info.rate / 60 / (info.type == "fluid" and fluidPerUnit or 1)
         end
-        for _, info in pairs(outputs) do
-            local key = info.type .. "/" .. info.name
+        for _, info in pairs(self:splitOutputs(slot, outputs)) do
+            local key = info.type .. "/" .. info.name .. "/" .. IS.quality(info.quality)
             local rate = info.rate / 60 / (info.type == "fluid" and fluidPerUnit or 1)
-            local mode = DA.productMode(slot, info.name)
+            local mode = DA.itemMode(slot, info.name, info.quality)
             if mode == "network" then
                 direct = direct + rate
             elseif mode ~= "void" then
@@ -1591,6 +1606,8 @@ function DA.interaction(event, MFPlayer)
         return
     end
 
+    if DA.qualityInteraction(event) then return end
+
     -- Destination of a product (drop-down; a click on it also arrives here and changes nothing)
     if string.find(event.element.name, "D.A.ProductMode_", 1, true) then
         local obj = storage.dataAssemblerTable[event.element.tags.ID]
@@ -1632,19 +1649,23 @@ function DA.interaction(event, MFPlayer)
         if valid(obj) == false then return end
         local slot = obj.slots and obj.slots[slotIndex]
         if slot == nil or slot.assemblerEnt == nil or not slot.assemblerEnt.valid then return end
-        local recipeName = event.element.elem_value
+        -- With qualities the button holds {name, quality} --
+        local recipeName, quality = event.element.elem_value, nil
+        local withQuality = event.element.elem_type == "recipe-with-quality"
+        if type(recipeName) == "table" then recipeName, quality = recipeName.name, obj:allowedQuality(IS.quality(recipeName.quality)) end
+        if recipeName ~= nil and prototypes.recipe[recipeName].can_set_quality == false then quality = nil end
         local condition, value = recipeName and obj:unmetSurfaceCondition(prototypes.recipe[recipeName])
         if condition ~= nil then
             -- Factorio's own picker would grey it out, the choose-elem-button can't filter it --
-            local current = DA.getRecipe(slot.assemblerEnt)
-            event.element.elem_value = current and current.name
+            local current, currentQuality = slotRecipe(slot)
+            event.element.elem_value = current and (withQuality and {name=current.name, quality=currentQuality} or current.name)
             local player = event.player_index and game.get_player(event.player_index)
             if player then
                 player.print({"gui-description.DARecipeWrongSurface", prototypes.recipe[recipeName].localised_name, DA.surfaceConditionText(condition, value)})
             end
             return
         end
-        obj:setSlotRecipe(slot, recipeName, getPlayer(MFPlayer.name))
+        obj:setSlotRecipe(slot, recipeName, getPlayer(MFPlayer.name), quality)
         if obj.isLine then obj:applyScale(slot) end
         markDirtyAndUpdate()
         return
@@ -1724,6 +1745,9 @@ function DA:settingsToBlueprintTags()
             slotData[i] = {
                 assemblerItemName = slot.assemblerItemName,
                 recipe = recipe and recipe.name or nil,
+                recipeQuality = recipe and DA.slotQuality(slot) or nil,
+                resourceQuality = slot.resourceQuality,
+                goodFrom = slot.goodFrom,
                 modules = modules,
                 limit = slot.limit,
                 limits = slot.limits,
@@ -1765,6 +1789,13 @@ function DA.readProductModes(slot, slotData)
         if prototypes.item[name] ~= nil or prototypes.fluid[name] ~= nil then
             slot.limits = slot.limits or {}
             slot.limits[name] = limit
+        end
+    end
+    if slotData.resourceQuality ~= nil and prototypes.quality[slotData.resourceQuality] ~= nil then slot.resourceQuality = slotData.resourceQuality end
+    for name, quality in pairs(slotData.goodFrom or {}) do
+        if prototypes.item[name] ~= nil and (quality == "never" or prototypes.quality[quality] ~= nil) then
+            slot.goodFrom = slot.goodFrom or {}
+            slot.goodFrom[name] = quality
         end
     end
 end

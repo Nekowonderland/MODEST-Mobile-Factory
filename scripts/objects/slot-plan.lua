@@ -14,10 +14,6 @@ local function numberKeys(list)
 	return result
 end
 
-local function knownQuality(quality)
-	return quality ~= nil and prototypes.quality[quality] ~= nil and quality or IS.defaultQuality
-end
-
 local function hasMachine(slot)
 	return slot.assemblerEnt ~= nil and slot.assemblerEnt.valid
 end
@@ -33,11 +29,11 @@ function DA:slotsFromBlueprint(tags, player)
 			local qualities = numberKeys(data.moduleQualities)
 			local modules = {}
 			for mi, name in pairs(numberKeys(data.modules)) do
-				if prototypes.item[name] ~= nil then modules[mi] = {name=name, quality=knownQuality(qualities[mi])} end
+				if prototypes.item[name] ~= nil then modules[mi] = {name=name, quality=IS.knownQuality(qualities[mi])} end
 			end
 			self.slots[i].plan = {
 				item = data.assemblerItemName,
-				quality = knownQuality(data.quality),
+				quality = IS.knownQuality(data.quality),
 				count = self.isLine and math.max(1, math.floor(data.count or 1)) or 1,
 				recipe = data.recipe,
 				modules = modules,
@@ -109,7 +105,7 @@ function DA:createPlannedMachine(slot)
 	end
 	local ent, data = slot.assemblerEnt, plan.data
 	-- A furnace finds its recipe itself --
-	if plan.recipe ~= nil and ent.type ~= "furnace" and ent.type ~= "lab" and prototypes.recipe[plan.recipe] ~= nil then ent.set_recipe(plan.recipe) end
+	if plan.recipe ~= nil and ent.type ~= "furnace" and ent.type ~= "lab" and prototypes.recipe[plan.recipe] ~= nil then ent.set_recipe(plan.recipe, self:allowedQuality(data.recipeQuality)) end
 	if data.limit and data.limit > 0 then slot.limit = data.limit end
 	if data.fuelFilter and prototypes.item[data.fuelFilter] then slot.fuelFilter = data.fuelFilter end
 	if data.resourceFilter and prototypes.item[data.resourceFilter] then slot.resourceFilter = data.resourceFilter end
