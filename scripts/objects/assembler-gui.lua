@@ -214,6 +214,7 @@ function DA:getSlotStatus(slot)
 	end
 	local condition, value = self:unmetSurfaceCondition(recipe, ent.prototype)
 	if condition ~= nil then return result({"gui-description.DAWrongSurface"}, "problem", nil, DA.surfaceConditionText(condition, value)) end
+	if self:isPaused(slot) then return result({"gui-description." .. (slot.paused and "DASlotPaused" or "DASlotPausedAll")}, "wait", "off", {"gui-description.DASlotPausedTT"}) end
 	if not self.active then return result({"gui-description.Stopped"}, "problem") end
 	if isLab == false then
 		-- Max reached: new ingredients are held back on purpose --
@@ -248,12 +249,42 @@ end
 
 -------------------------------------------------- Window --------------------------------------------------
 
+local function hasMachine(slot) return slot.assemblerEnt ~= nil and slot.assemblerEnt.valid end
+
 -- Height of the scrolling columns: the centered window must leave the quickbar free on every --
 -- resolution and interface scale (the player needs it to grab machines) --
 function DA.contentHeight(MFPlayer)
 	local player = MFPlayer ~= nil and MFPlayer.ent or nil
 	if player == nil or player.valid == false then return 460 end
 	return math.max(220, math.min(460, math.floor(player.display_resolution.height / player.display_scale) - 400))
+end
+
+-- Shows what a click does: stop while it runs, play while it is stopped --
+local function addPauseButton(GUITable, parent, name, paused, text, tags)
+	local sprite = paused and "utility/play" or "utility/stop"
+	return GAPI.addButton(GUITable, name, parent, sprite, sprite, {"gui-description." .. text .. (paused and "PlayTT" or "StopTT")}, 24, true, true, nil, nil, tags)
+end
+
+function DA:updatePauseButton(GUITable, name, paused, text)
+	local button = GUITable.vars[name]
+	if button == nil or button.valid == false then return end
+	button.sprite = paused and "utility/play" or "utility/stop"
+	button.hovered_sprite = button.sprite
+	button.tooltip = {"gui-description." .. text .. (paused and "PlayTT" or "StopTT")}
+end
+
+-- Stop or start one slot, without slotIndex the whole building --
+function DA:togglePause(slotIndex)
+	if slotIndex == nil then
+		self.paused = self.paused ~= true or nil
+	else
+		local slot = self.slots and self.slots[slotIndex]
+		if slot ~= nil then slot.paused = slot.paused ~= true or nil end
+	end
+	-- At once, not with the next update --
+	for _, slot in pairs(self.slots or {}) do
+		if hasMachine(slot) then self:checkSlotConditions(slot) end
+	end
 end
 
 function DA:createWindow(GUITable, mainFrame)
@@ -277,7 +308,8 @@ function DA:createWindow(GUITable, mainFrame)
 	local header = GAPI.addFlow(GUITable, "", slotsFrame, "horizontal")
 	header.style.vertical_align = "center"
 	header.style.left_margin = 6
-	GAPI.addLabel(GUITable, "DA.Counts", header, "", _mfWhite, {"gui-description.DACountsTT"}, true).style.width = cardWidth - 40
+	GAPI.addLabel(GUITable, "DA.Counts", header, "", _mfWhite, {"gui-description.DACountsTT"}, true).style.width = cardWidth - 72
+	addPauseButton(GUITable, header, "D.A.PauseAll", self.paused, "DAPauseAll", {ID=self.entID})
 	GAPI.addButton(GUITable, "D.A.ToggleAll", header, "utility/expand_dots", "utility/expand_dots", {"gui-description.DAToggleAllTT"}, 24, false, true, nil, nil, {ID=self.entID})
 	local slotsScrollPane = GAPI.addScrollPane(GUITable, "", slotsFrame)
 	slotsScrollPane.style.minimal_height = height - 28
@@ -310,6 +342,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 
 	self:updateStatus(GUITable)
 	self:updateBalance(GUITable)
+	self:updatePauseButton(GUITable, "D.A.PauseAll", self.paused, "DAPauseAll")
 	if self.isLine then self:updateBufferInfos(GUITable) end
 
 	-- planRevision: machines of a blueprint plan arrived --
@@ -340,6 +373,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 				self:fillSlotCard(GUITable, card, slot, i)
 			end
 			local kind = self:updateSlotCard(GUITable, slot, i)
+			self:updatePauseButton(GUITable, "D.A.PauseSlot_" .. i, slot.paused, "DAPause")
 			counts[kind] = counts[kind] + 1
 		end
 	end
@@ -354,8 +388,6 @@ function DA:cardKey(slot, slotIndex)
 	for _, info in ipairs(outputs) do table.insert(parts, ">" .. info.type .. "/" .. info.name) end
 	return table.concat(parts, ";")
 end
-
-local function hasMachine(slot) return slot.assemblerEnt ~= nil and slot.assemblerEnt.valid end
 
 -- Pickers next to the machine: recipe or resource, fuel --
 function DA:addSlotPickers(GUITable, parent, slot, slotIndex)
@@ -447,6 +479,7 @@ function DA:fillSlotCard(GUITable, card, slot, slotIndex)
 	planLabel.style.maximal_width = 330
 
 	if installed then
+		addPauseButton(GUITable, row, "D.A.PauseSlot_" .. slotIndex, slot.paused, "DAPause", tags)
 		local arrow = slot.guiOpen and "utility/collapse" or "utility/expand"
 		GAPI.addButton(GUITable, "D.A.CardToggle_" .. slotIndex, row, arrow, arrow, {"gui-description.DAToggleTT"}, 24, false, true, nil, nil, tags)
 		if slot.guiOpen then self:addSlotDetails(GUITable, card, slot, slotIndex) end

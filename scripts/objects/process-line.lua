@@ -32,6 +32,7 @@ function DA:validateLine()
 	self.buffer = self.buffer or {items={}, fluids={}}
 	self.bufferLimit = self.bufferLimit or config.bufferDefault
 	self.lineNeedsCache = nil
+	self.filling = nil
 	-- Removed items are gone, items of a removed quality become normal --
 	local lost = {}
 	for key, entry in pairs(self.buffer.items) do
@@ -307,6 +308,70 @@ function DA:stageToBuffer(slot, needs)
 	end
 end
 
+-- "Fill from storage": products a stage needs are fetched from the Data Network until each one is --
+-- full or the storage has no more. Runs over several updates, limited by the bandwidth like every --
+-- other transfer; raw resources are not kept in the buffer and not fetched. --
+-- Room and stock of one product (the reserve for breeding stays in the storage) --
+function DA:fillState(product, net)
+	if product.type == "fluid" then
+		return self.bufferLimit * config.fluidFactor - BufferView.hasFluid(self.buffer, product.name), net:hasFluid(product.name)
+	end
+	local stock = net:hasItem(product.name, product.quality) - self.dataNetwork:reserve(product.name)
+	return self.bufferLimit - BufferView.hasItem(self.buffer, product.name, product.quality), stock
+end
+
+-- Everything that can be fetched right now: {[needKey] = product} or nil --
+function DA:fillList(net)
+	local list, needs = nil, self:lineNeeds()
+	for _, product in ipairs(self:bufferProducts()) do
+		local key = needKey(product.type, product.name, product.quality)
+		if needs[key] == true then
+			local room, stock = self:fillState(product, net)
+			if room >= 1 and stock >= 1 then
+				list = list or {}
+				list[key] = product
+			end
+		end
+	end
+	return list
+end
+
+function DA:fillFromStorage(net)
+	for key, product in pairs(self.filling) do
+		local room, stock = self:fillState(product, net)
+		-- A product is done when it was full once, the stages keep using it up --
+		if self:lineNeeds()[key] ~= true or room < 1 or stock < 1 then
+			self.filling[key] = nil
+		elseif product.type == "fluid" then
+			local amount = math.min(room, stock, net:fluidBudget())
+			if amount > 0 then
+				local got, temperature = net:getFluid(product.name, amount)
+				self:bufferAddFluid(product.name, got, temperature or prototypes.fluid[product.name].default_temperature)
+			end
+		else
+			local count = math.floor(math.min(room, stock, net:itemBudget()))
+			if count > 0 then
+				local got, spoil = net:getItem(product.name, count, product.quality)
+				if got > 0 then self:bufferAddItem(product.name, got, product.quality, spoil) end
+			end
+		end
+	end
+	if next(self.filling) == nil then self.filling = nil end
+end
+
+-- Button: start, or stop while it is running --
+function DA:fillClicked(player)
+	if self.filling ~= nil then
+		self.filling = nil
+		return
+	end
+	local net = self.active and CN.view(self) or nil
+	if net ~= nil then self.filling = self:fillList(net) end
+	if self.filling == nil and player ~= nil then
+		player.create_local_flying_text{text={"gui-description." .. (net == nil and "PLFillOffline" or "PLFillNothing")}, create_at_cursor=true}
+	end
+end
+
 -- Put the whole buffer into the Data Network (the line is removed) --
 function DA:returnBuffer()
 	for key, entry in pairs(self.buffer.items) do
@@ -334,7 +399,7 @@ function DA:updateLine(net)
 	end
 	-- Ingredients: buffer, then the network for what is still missing --
 	for _, slot in pairs(self.slots) do
-		if slot.assemblerEnt ~= nil and slot.assemblerEnt.valid and slot.wrongSurface == nil then
+		if slot.assemblerEnt ~= nil and slot.assemblerEnt.valid and self:takesInput(slot) then
 			for _, source in ipairs({buffer, net}) do
 				self:processSlotInput(slot, source)
 				self:fillSlotFluids(slot, source)
@@ -342,6 +407,8 @@ function DA:updateLine(net)
 			end
 		end
 	end
+	-- The machines come first, the rest of the bandwidth fills the buffer --
+	if self.filling ~= nil then self:fillFromStorage(net) end
 end
 
 -- Once per second --
@@ -578,6 +645,7 @@ function DA:createBufferInfos(GUITable, parent)
 	GAPI.addLabel(GUITable, "", row, {"gui-description.PLBufferLimit"}, _mfOrange, {"gui-description.PLBufferLimitTT", config.fluidFactor, config.bufferMax})
 	local field = GAPI.addTextField(GUITable, "D.A.BufferLimit", row, tostring(self.bufferLimit), {"gui-description.PLBufferLimitTT", config.fluidFactor, config.bufferMax}, false, true, false, false, false, {ID=self.entID})
 	field.style.width = 80
+	GAPI.addSimpleButton(GUITable, "D.A.FillBuffer", row, "", "", true, {ID=self.entID}).style.left_margin = 12
 	GAPI.addTable(GUITable, "DA.BufferTable", parent, 4, true).style.horizontal_spacing = 8
 	GUITable.vars["DA.BufferKeys"] = nil
 end
@@ -675,6 +743,11 @@ end
 function DA:updateBufferInfos(GUITable)
 	local content = GUITable.vars["DA.BufferTable"]
 	if content == nil or content.valid == false then return end
+	local button = GUITable.vars["D.A.FillBuffer"]
+	if button ~= nil and button.valid then
+		button.caption = {"gui-description." .. (self.filling ~= nil and "PLFillStop" or "PLFill")}
+		button.tooltip = {"gui-description." .. (self.filling ~= nil and "PLFillStopTT" or "PLFillTT")}
+	end
 	local products = self:bufferProducts()
 	local keys = ""
 	for _, product in ipairs(products) do keys = keys .. needKey(product.type, product.name, product.quality) .. ";" end

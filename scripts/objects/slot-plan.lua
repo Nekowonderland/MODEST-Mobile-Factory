@@ -23,6 +23,7 @@ end
 -- Machines and modules come out of the player's inventory, the rest from the network --
 function DA:slotsFromBlueprint(tags, player)
 	if self.isLine and tags["daBufferLimit"] ~= nil then self:setBufferLimit(tags["daBufferLimit"]) end
+	self.paused = tags["daPaused"] == true or nil
 	for i, data in pairs(numberKeys(tags["daSlots"])) do
 		if data.assemblerItemName ~= nil and DA.isAssemblerItem(data.assemblerItemName) then
 			self.slots[i] = self.slots[i] or DA.newSlot(i)

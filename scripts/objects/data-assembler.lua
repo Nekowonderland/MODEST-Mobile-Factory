@@ -262,10 +262,21 @@ function DA:checkSlotConditions(slot)
     end
     local blocked = self:unmetSurfaceCondition(recipe, ent.prototype) ~= nil
     -- Unstable Dimensional Anchor: the machines run every other second (design document §22.4) --
-    local off = blocked or ANC.throttleOff(self.MF)
+    local off = blocked or self:isPaused(slot) or ANC.throttleOff(self.MF)
     if ent.disabled_by_script ~= off then ent.disabled_by_script = off end
     slot.wrongSurface = blocked or nil
     return not blocked
+end
+
+-- Stopped by the player: one machine / stage (slot.paused) or the whole building (self.paused). --
+-- The machine rests and takes nothing in, finished products still leave it --
+function DA:isPaused(slot)
+    return self.paused == true or slot.paused == true
+end
+
+-- May the slot be filled --
+function DA:takesInput(slot)
+    return slot.wrongSurface == nil and self:isPaused(slot) == false
 end
 
 -- Send the hidden sub-surface's pollution one level up, onto whichever surface the DA
@@ -361,7 +372,7 @@ function DA:update()
         end
     end
     for _, slot in pairs(self.slots or {}) do
-        if slot.assemblerEnt and slot.assemblerEnt.valid and slot.wrongSurface == nil then
+        if slot.assemblerEnt and slot.assemblerEnt.valid and self:takesInput(slot) then
             self:processSlotInput(slot, net)
             self:processSlotFluids(slot, net)
             self:processSlotFuel(slot, net)
@@ -710,7 +721,7 @@ function DA:routeInternal(net)
                 local mode = stack.valid_for_read and DA.itemMode(producer, stack.name, IS.stackInfos(stack)) or nil
                 for _, consumer in pairs(mode ~= "network" and mode ~= "void" and slots or {}) do
                     if stack.valid_for_read == false then break end
-                    if consumer ~= producer then
+                    if consumer ~= producer and self:takesInput(consumer) then
                         local quality, spoil = IS.stackInfos(stack)
                         local need, inv = self:internalItemNeed(consumer, stack.name, quality, net)
                         if need > 0 and inv ~= nil then
@@ -749,7 +760,7 @@ function DA:routeInternalFluids(producer, slots, net)
             for _, consumer in pairs(slots) do
                 if fluid.amount <= 0 then break end
                 -- Respect the consumer's Limit like the item routing does (internalItemNeed) --
-                if consumer ~= producer and not self:slotLimitReached(consumer, DA.getRecipe(consumer.assemblerEnt), net) then
+                if consumer ~= producer and self:takesInput(consumer) and not self:slotLimitReached(consumer, DA.getRecipe(consumer.assemblerEnt), net) then
                     local moved = DA.fillFluidInput(consumer, fluid)
                     if moved > 0 then
                         DA.countProduced(producer, fluid.name, moved)
@@ -1593,6 +1604,16 @@ function DA.interaction(event, MFPlayer)
         return
     end
 
+    -- Play / stop: one card or the whole building --
+    if string.find(event.element.name, "D.A.Pause", 1, true) then
+        local obj = storage.dataAssemblerTable[event.element.tags.ID]
+        if valid(obj) == true then
+            obj:togglePause(event.element.tags.slotIndex)
+            GUI.updateAllGUIs(true)
+        end
+        return
+    end
+
     -- Module slot button: install or swap module
     if string.find(event.element.name, "D.A.ModuleSlotBtn_", 1, true) then
         local objID = event.element.tags.ID
@@ -1621,6 +1642,15 @@ function DA.interaction(event, MFPlayer)
         obj:setProductMode(slot, event.element.tags.product, mode)
         local maxFlow = event.element.parent["MaxFlow"]
         if maxFlow ~= nil then maxFlow.visible = DA.modesWithLimit[mode] == true end
+        return
+    end
+
+    -- Process Line: fill the buffer from the storage
+    if string.find(event.element.name, "D.A.FillBuffer", 1, true) then
+        local obj = storage.dataAssemblerTable[event.element.tags.ID]
+        if valid(obj) == false or obj.isLine ~= true then return end
+        obj:fillClicked(getPlayer(event.player_index))
+        GUI.updateAllGUIs(true)
         return
     end
 
@@ -1752,6 +1782,7 @@ function DA:settingsToBlueprintTags()
                 resourceQuality = slot.resourceQuality,
                 goodFrom = slot.goodFrom,
                 freshFirst = slot.freshFirst,
+                paused = slot.paused,
                 reserves = self:slotReserves(slot),
                 modules = modules,
                 limit = slot.limit,
@@ -1778,6 +1809,7 @@ function DA:settingsToBlueprintTags()
     tags["daSlots"] = slotData
     tags["daProductIcon"] = self.productIcon
     tags["daBufferLimit"] = self.bufferLimit
+    tags["daPaused"] = self.paused
     return tags
 end
 
@@ -1798,6 +1830,7 @@ function DA.readProductModes(slot, slotData)
     end
     if slotData.resourceQuality ~= nil and prototypes.quality[slotData.resourceQuality] ~= nil then slot.resourceQuality = slotData.resourceQuality end
     if slotData.freshFirst == true then slot.freshFirst = true end
+    if slotData.paused == true then slot.paused = true end
     for name, quality in pairs(slotData.goodFrom or {}) do
         if prototypes.item[name] ~= nil and (quality == "never" or prototypes.quality[quality] ~= nil) then
             slot.goodFrom = slot.goodFrom or {}

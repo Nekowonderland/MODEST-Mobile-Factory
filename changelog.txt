@@ -21,6 +21,8 @@ Date: 29/12/2026
     - Data Assembler and Process Line: recipes can be made in a chosen quality, furnaces and recyclers take resources up to a chosen quality
     - Data Assembler and Process Line: products can be treated differently from a chosen quality on, good ones are never destroyed
     - Process Line: the internal buffer keeps every quality separately
+    - Process Line: a button fills the internal buffer from the Data Network
+    - Data Assembler and Process Line: every machine or stage and the whole building can be stopped and started
     - Items that spoil are stored in age groups: only the oldest ones spoil, no longer the whole stock at once
     - Data Assembler and Process Line: machines take the oldest items first (or the freshest), and only as much as they use up in time
     - Data Assembler and Process Line: a reserve for breeding can be set, e.g. for bacteria
