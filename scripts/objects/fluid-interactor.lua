@@ -15,6 +15,7 @@ FI = {
 	dataNetwork = nil,
 	networkAccessPoint = nil,
 	selectedInv = 0,
+	auto = false, -- to the network: every fluid into its own Deep Tank, selectedInv is not used
 	selectedMode = "input" -- input or output
 }
 
@@ -66,6 +67,7 @@ end
 
 -- Copy Settings --
 function FI:copySettings(obj)
+	self.auto = obj.auto == true
 	if obj.selectedInv ~= nil then
 		self.selectedInv = obj.selectedInv
 	end
@@ -135,6 +137,8 @@ end
 
 -- Change the Targeted Inventory --
 function FI:changeInventory(ID)
+	self.auto = ID == "auto"
+	if self.auto then ID = nil end
 	-- Check the ID --
     if ID == nil then
         self.selectedInv = nil
@@ -165,10 +169,23 @@ function FI:setActive(set)
     end
 end
 
+-- Automatic: Deep Tank for a fluid, by its filter or content. Empty tanks without a filter stay --
+-- untouched. Second value: there is one, but it is full --
+function FI:autoTank(fluid)
+	local full = false
+	for _, tank in pairs(self.dataNetwork.DTKTable) do
+		if valid(tank) and (tank.filter == fluid.name or tank.filter == nil and tank.inventoryFluid == fluid.name) then
+			if tank:canAccept(fluid) then return tank end
+			full = true
+		end
+	end
+	return nil, full
+end
+
 -- Update the Tank Inventory --
 function FI:updateInventory()
     -- Check the selected Inventory --
-    if self.selectedInv == 0 or valid(self.selectedInv) == false then return end
+    if self.auto ~= true and (self.selectedInv == 0 or valid(self.selectedInv) == false) then return end
 
     -- Get the bandwidth budget (unlimited in legacy wireless mode) --
     local net = CN.view(self)
@@ -187,6 +204,13 @@ function FI:updateInventory()
 			localFluid = FB.get(localTank, i)
 			break
 		end
+	end
+
+	-- Automatic: only to the network, the fluid decides --
+	if self.auto == true then
+		if localFluid == nil or self.selectedMode ~= "input" then return end
+		distantTank = self:autoTank(localFluid)
+		if distantTank == nil then return end
 	end
 
     -- Input mode --
@@ -229,6 +253,7 @@ function FI:settingsToBlueprintTags()
 		filter = self.selectedInv.filter
 	end
 
+	tags["auto"] = self.auto == true or nil
 	tags["deepTankID"] = ID
 	tags["deepTankFilter"] = filter
 	tags["selectedMode"] = self.selectedMode
@@ -239,8 +264,9 @@ end
 function FI:blueprintTagsToSettings(tags)
 	local ID = tags["deepTankID"]
 	local filter = tags["deepTankFilter"]
-	--self.selectedInv = tags["selectedInv"]
-	for k, deepTank in pairs(self.MF.dataNetwork.DTKTable) do
+	self.auto = tags["auto"] == true
+	-- No target chosen: none here either --
+	for k, deepTank in pairs(ID ~= nil and self.MF.dataNetwork.DTKTable or {}) do
 		if valid(deepTank) then
 			if deepTank.ID == ID and filter == deepTank.filter then
 				self.selectedInv = deepTank
@@ -271,7 +297,8 @@ function FI.interaction(event)
 		local obj = storage.fluidInteractorTable[objId]
 		if obj == nil then return end
 		-- targets: storage ID per entry, "none" = no fixed target (interactor-gui.lua) --
-		obj:changeInventory(tonumber(event.element.tags.targets[event.element.selected_index]))
+		local target = event.element.tags.targets[event.element.selected_index]
+		obj:changeInventory(target == "auto" and target or tonumber(target))
 		return
 	end
 

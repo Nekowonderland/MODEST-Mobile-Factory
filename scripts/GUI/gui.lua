@@ -501,6 +501,13 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- If this is an Auto Sorter Button --
+	if string.sub(event.element.name, 1, 4) == "SRT." then
+		SRT.interaction(event, player)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- If this is a Mater Interactor Button --
 	if string.match(event.element.name, "M.I.") then
 		MI.interaction(event, player)
@@ -622,6 +629,13 @@ function GUI.onGuiElemChanged(event)
 	-- If this is a Deep Tank --
 	if string.match(event.element.name, "D.T.") then
 		DTK.interaction(event)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
+	-- If this is an Auto Sorter --
+	if string.sub(event.element.name, 1, 4) == "SRT." then
+		SRT.interaction(event, player)
 		GUI.updateAllGUIs(true)
 		return
 	end

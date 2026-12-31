@@ -267,7 +267,7 @@ function CN.pocketCost(obj)
 	elseif def.upkeepPerMachine ~= nil then
 		upkeep = def.upkeepPerMachine * CN.machineCount(obj)
 	end
-	local transfer = (obj.pocketTransfer or 0) * config.pocket.transferPerItem
+	local transfer = (obj.pocketTransfer or 0) * (config.pocket.transferPerItem + (def.sortPerItem or 0))
 	local factor = CN.pocketCostFactor(obj.ent.force)
 	upkeep = upkeep * globalMultiplier("MF-pocket-upkeep-multiplier") * factor
 	transfer = transfer * globalMultiplier("MF-pocket-transfer-multiplier") * factor

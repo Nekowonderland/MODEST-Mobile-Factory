@@ -29,7 +29,7 @@ function Event.somethingWasPlaced(event)
 		local actualName = entity.type == "entity-ghost" and entity.ghost_name or entity.name
 		local isTurret = string.find(actualType, "turret", 1, true)
 		-- Cables, Access Points and Matter Interactors: AP → cable → MI → inserter → turret --
-		local isNetwork = CN.cableInfos(actualName) ~= nil or CN.nodeKind(actualName) == "ap" or actualName == "MatterInteractor" or actualName == "MFNetworkStorage" or actualName == "MFTerminal"
+		local isNetwork = CN.cableInfos(actualName) ~= nil or CN.nodeKind(actualName) == "ap" or actualName == "MatterInteractor" or actualName == "MFAutoSorter" or actualName == "MFNetworkStorage" or actualName == "MFTerminal"
 		-- Energy Cubes, Lasers and the Dispenser (plus vanilla accumulators) power the deck without cables --
 		local isEnergy = _mfEnergyStructures[actualName] ~= nil or actualName == "EnergyDispenser"
 		local isAllowed = isTurret

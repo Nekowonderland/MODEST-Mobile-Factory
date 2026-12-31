@@ -86,6 +86,8 @@ _mfNetworkConfig.pocket = {
 		MFProcessLine = {upkeepPerMachine=0.5, upkeepPower=1.3},
 		MatterInteractor = {upkeep=0.5},
 		FluidInteractor = {upkeep=0.5},
+		-- sortPerItem: on top of the transfer --
+		MFAutoSorter = {upkeep=0.5, sortPerItem=0.05},
 	},
 }
 
@@ -126,6 +128,10 @@ _mfNetworkConfig.interplanetary = {
 _mfNetworkConfig.qualityBandwidthBonus = 0.3
 _mfNetworkConfig.qualityChannelBonus = 0.25
 
+-- AUTO SORTER (scripts/objects/auto-sorter.lua) --
+-- slots of the chest, freeSlots: kept for items with a target when the rest is blocked --
+_mfNetworkConfig.sorter = {slots = 20, freeSlots = 2}
+
 -- Simple Network Storage (early game, local to one cable network) --
 _mfNetworkConfig.storageTypes = 5
 _mfNetworkConfig.storageCapacity = 2000
@@ -143,6 +149,7 @@ _mfNetworkConfig.uplinkUsageWindow = 300
 _mfNetworkConfig.devices = {
 	MatterInteractor = {},
 	FluidInteractor = {needsPool=true},
+	MFAutoSorter = {needsPool=true},
 	-- A Data Assembler needs one channel per machinesPerChannel installed machines (at least 1) --
 	-- and may also connect to bundle cables (anyCable), its bandwidth = channels × cable bandwidth --
 	DataAssembler = {machinesPerChannel=2, anyCable=true},

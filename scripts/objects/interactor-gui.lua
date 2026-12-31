@@ -26,7 +26,7 @@ local function targetList(obj, storages, first, content, icon, name)
 	for _, entry in ipairs(first) do
 		table.insert(items, entry.caption)
 		table.insert(ids, entry.id)
-		if entry.target ~= nil and entry.target == target then selected = #items end
+		if entry.target ~= nil and entry.target == target or entry.selected then selected = #items end
 	end
 	local sorted = {}
 	for _, storage in pairs(storages) do
@@ -60,7 +60,22 @@ function FI:transferStatus()
 		info.fill = capacity > 0 and amount / capacity or 0
 	end
 	local tank = targetOf(self)
-	if tank == nil then
+	if self.auto == true then
+		info.target = {"gui-description.FIAuto"}
+		if output then
+			info.level, info.reason = "warn", {"gui-description.FIAutoOutput"}
+			return info
+		elseif fluid == nil then
+			info.level, info.reason = "off", {"gui-description.MIFINothing"}
+			return info
+		end
+		local full
+		tank, full = self:autoTank(fluid)
+		if tank == nil then
+			info.level, info.reason = "warn", {full and "gui-description.FIAutoFull" or "gui-description.FIAutoNone", fluidName(fluid.name)}
+			return info
+		end
+	elseif tank == nil then
 		info.level, info.reason = "warn", {"gui-description.MIFINoTank"}
 		return info
 	end
@@ -238,7 +253,7 @@ end
 function FI:getTooltipInfos(GUITable, mainFrame, justCreated)
 	if justCreated == true then
 		createWindow(self, GUITable, mainFrame, "F.I.", {"gui-description.FluidInteractor"}, function(settings)
-			local first = {{caption={"gui-description.None"}, id="none"}}
+			local first = {{caption={"gui-description.None"}, id="none"}, {caption={"gui-description.FIAuto"}, id="auto", selected=self.auto == true}}
 			local items, ids, selected = targetList(self, self.dataNetwork.DTKTable, first, function(tank) return tank.inventoryFluid or tank.filter end, fluidIcon, fluidName)
 			addTarget(self, GUITable, settings, "F.I.", {"gui-description.MIFITargetedInvFITT"}, items, ids, selected)
 		end)

@@ -16,6 +16,7 @@ function createTableList()
 	addObject{tableName="MFTable", tag="MF", objName="MF", noPlaced=true}
 	addObject{tableName="matterInteractorTable", tag="MI", objName="MatterInteractor"}
 	addObject{tableName="fluidInteractorTable", tag="FI", objName="FluidInteractor"}
+	addObject{tableName="autoSorterTable", tag="SRT", objName="MFAutoSorter"}
 	addObject{tableName="dataAssemblerTable", tag="DA", objName="DataAssembler"}
 	-- Same class and table (updated with the Data Assemblers, see scripts/objects/process-line.lua) --
 	addObject{tableName="dataAssemblerTable", tag="DA", objName="MFProcessLine", noUpsys=true}

@@ -11,6 +11,7 @@ Date: 29/12/2026
     - Added the Dimensional Anchor: after its research the levels cost upkeep, paid with Quatron or Dimensional Crystals
     - Added Planet Floors (Pocket Fold): extra factory floors with the properties of a planet
     - Added the Process Line: a production chain of up to 50 identical machines per stage in one building
+    - Added the Auto Sorter: a chest that sorts everything inside into the Deep Storages and the internal inventory
     - Added the Dimensional Radar: explores the map around the Mobile Factory and scans it for resources
     - Added the Build Laser and the Deconstruction Laser: build blueprints and remove structures outside with items from the Data Network
   Features:
@@ -24,6 +25,7 @@ Date: 29/12/2026
     - Process Line: a button fills the internal buffer from the Data Network
     - Data Assembler and Process Line: every machine or stage and the whole building can be stopped and started
     - Data Assembler and Process Line: machines can be swapped for others without losing recipe, modules and settings, and upgraded from the Data Network with one click
+    - Fluid Interactor: the target "Automatic" sends every fluid into the Deep Tank with its filter
     - Items that spoil are stored in age groups: only the oldest ones spoil, no longer the whole stock at once
     - Data Assembler and Process Line: machines take the oldest items first (or the freshest), and only as much as they use up in time
     - Data Assembler and Process Line: a reserve for breeding can be set, e.g. for bacteria
