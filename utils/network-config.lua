@@ -88,6 +88,8 @@ _mfNetworkConfig.pocket = {
 		FluidInteractor = {upkeep=0.5},
 		-- sortPerItem: on top of the transfer --
 		MFAutoSorter = {upkeep=0.5, sortPerItem=0.05},
+		MFReturnBridge = {upkeep=0.5, sortPerItem=0.05},
+		MFSupplyBridge = {upkeep=0.5, sortPerItem=0.05},
 	},
 }
 
@@ -132,6 +134,23 @@ _mfNetworkConfig.qualityChannelBonus = 0.25
 -- slots of the chest, freeSlots: kept for items with a target when the rest is blocked --
 _mfNetworkConfig.sorter = {slots = 20, freeSlots = 2}
 
+-- SUPPLY BRIDGE and RETURN BRIDGE (scripts/objects/supply-bridge.lua, auto-sorter.lua) --
+-- wishes: kinds of items the player can pick --
+_mfNetworkConfig.bridge = {slots = 30, wishes = 10, maxCount = 100000}
+
+-- MATTER LINK (scripts/matter-link.lua) --
+-- speed: items/s, quatron: units per item (defaults of the map settings MF-link-*); tiers: speed factor and --
+-- range in tiles (nil = whole planet); a cell holds cellCapacity units, 1 unit = joule J in its battery; --
+-- chargeSpeed: units/s on the levels of the Mobile Factory --
+_mfNetworkConfig.link = {
+	speed = 10,
+	quatron = 1,
+	tiers = {MFMatterLink = {speed=1, range=50}, MFMatterLink2 = {speed=5}},
+	cellCapacity = 1000,
+	joule = 1000,
+	chargeSpeed = 200,
+}
+
 -- Simple Network Storage (early game, local to one cable network) --
 _mfNetworkConfig.storageTypes = 5
 _mfNetworkConfig.storageCapacity = 2000
@@ -150,6 +169,8 @@ _mfNetworkConfig.devices = {
 	MatterInteractor = {},
 	FluidInteractor = {needsPool=true},
 	MFAutoSorter = {needsPool=true},
+	MFReturnBridge = {needsPool=true},
+	MFSupplyBridge = {needsPool=true},
 	-- A Data Assembler needs one channel per machinesPerChannel installed machines (at least 1) --
 	-- and may also connect to bundle cables (anyCable), its bandwidth = channels × cable bandwidth --
 	DataAssembler = {machinesPerChannel=2, anyCable=true},

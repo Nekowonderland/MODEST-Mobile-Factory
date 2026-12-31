@@ -3,6 +3,7 @@
 --   auto:     matching Deep Storages first, the rest into the Internal Inventory
 --   deep:     only Deep Storages with a matching filter
 --   internal: only the Internal Inventory
+-- Also the Return Bridge (MFReturnBridge): the same in a storage chest that logistic robots fill.
 -- An item without a target stays inside and never holds up the others. Quatron: transfer like every
 -- device plus sortPerItem (_mfNetworkConfig.pocket.devices.MFAutoSorter), billed to the Access Point.
 
@@ -72,11 +73,12 @@ end
 
 function SRT:drawState()
 	rendering_destroy(self.stateSprite)
+	if self.ent.name ~= "MFAutoSorter" then return end
 	self.stateSprite = rendering.draw_sprite{sprite=self.active and "MatterInteractorSprite2" or "MatterInteractorSprite1", target=self.ent, surface=self.ent.surface, render_layer=131}
 end
 
 function SRT:setActive(set)
-	if self.active == set and rendering_is_valid(self.stateSprite) then return end
+	if self.active == set and (rendering_is_valid(self.stateSprite) or self.ent.name ~= "MFAutoSorter") then return end
 	self.active = set
 	self:drawState()
 end
@@ -189,6 +191,8 @@ end
 -- Nearly full of items without a target: the last slots only take items that have one. A slot knows --
 -- one item, so the choice changes every second --
 function SRT:keepFree(inv, pool, blockedStacks)
+	-- Storage chests have no slot filters --
+	if inv.supports_filters() == false then return end
 	local first = #inv - config.freeSlots + 1
 	local wanted = {}
 	if blockedStacks >= first - 1 then
@@ -229,7 +233,7 @@ end
 
 function SRT:createWindow(GUITable, mainFrame)
 	mainFrame.clear()
-	GUITable.vars.GUITitle.caption = {"gui-description.MFAutoSorter"}
+	GUITable.vars.GUITitle.caption = {"entity-name." .. self.ent.name}
 	local root = GAPI.addFlow(GUITable, "", mainFrame, "vertical")
 	SB.addSummary(GUITable, root, {"Transfer", "Network", "Quatron"})
 	local columns = GAPI.addFlow(GUITable, "", root, "horizontal")

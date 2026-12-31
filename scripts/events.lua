@@ -60,6 +60,8 @@ function Event.tick(event)
 	CN.tick()
 	-- Keep the network view following the players --
 	if event.tick%_eventTick60 == 0 then CN.updateOverlays() end
+	-- Matter Links in the armor of the players --
+	if event.tick%_eventTick60 == 30 then ML.update() end
 	-- Update all Erya Structures --
 	-- Erya.updateEryaStructures(event)
 	-- Update all GUI --

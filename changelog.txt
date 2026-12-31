@@ -12,6 +12,8 @@ Date: 31/12/2026
     - Added Planet Floors (Pocket Fold): extra factory floors with the properties of a planet
     - Added the Process Line: a production chain of up to 50 identical machines per stage in one building
     - Added the Auto Sorter: a chest that sorts everything inside into the Deep Storages and the internal inventory
+    - Added the Matter Link and the Personal Quatron Cell: armor equipment that fills and empties the inventory from the Data Network following the logistic requests, without robots
+    - Added the Supply Bridge and the Return Bridge: chests between the Data Network and logistic robots
     - Added the Dimensional Radar: explores the map around the Mobile Factory and scans it for resources
     - Added the Build Laser and the Deconstruction Laser: build blueprints and remove structures outside with items from the Data Network
   Features:

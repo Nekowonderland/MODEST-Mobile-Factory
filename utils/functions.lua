@@ -17,6 +17,9 @@ function createTableList()
 	addObject{tableName="matterInteractorTable", tag="MI", objName="MatterInteractor"}
 	addObject{tableName="fluidInteractorTable", tag="FI", objName="FluidInteractor"}
 	addObject{tableName="autoSorterTable", tag="SRT", objName="MFAutoSorter"}
+	-- Same class and table: Auto Sorter in a storage chest for robots --
+	addObject{tableName="autoSorterTable", tag="SRT", objName="MFReturnBridge", noUpsys=true}
+	addObject{tableName="supplyBridgeTable", tag="SBR", objName="MFSupplyBridge"}
 	addObject{tableName="dataAssemblerTable", tag="DA", objName="DataAssembler"}
 	-- Same class and table (updated with the Data Assemblers, see scripts/objects/process-line.lua) --
 	addObject{tableName="dataAssemblerTable", tag="DA", objName="MFProcessLine", noUpsys=true}

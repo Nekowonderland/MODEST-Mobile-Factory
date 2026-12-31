@@ -502,6 +502,11 @@ function GUI.buttonClicked(event)
 	end
 
 	-- If this is an Auto Sorter Button --
+	if string.sub(event.element.name, 1, 4) == "SBR." then
+		SBR.interaction(event, player, MFPlayer)
+		GUI.updateAllGUIs(true)
+		return
+	end
 	if string.sub(event.element.name, 1, 4) == "SRT." then
 		SRT.interaction(event, player)
 		GUI.updateAllGUIs(true)
@@ -641,6 +646,11 @@ function GUI.onGuiElemChanged(event)
 	end
 
 	-- If this is an Auto Sorter --
+	if string.sub(event.element.name, 1, 4) == "SBR." then
+		SBR.interaction(event, player, MFPlayer)
+		GUI.updateAllGUIs(true)
+		return
+	end
 	if string.sub(event.element.name, 1, 4) == "SRT." then
 		SRT.interaction(event, player)
 		GUI.updateAllGUIs(true)

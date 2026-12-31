@@ -158,5 +158,25 @@ data:extend({
 	minimum_value = 0,
 	maximum_value = 10000,
 	order = "ahh"
+  },
+  {
+	-- Matter Link (armor): items per second of the MK1 (0 = switched off) --
+	type = "double-setting",
+	name = "MF-link-speed",
+	setting_type = "runtime-global",
+	default_value = 10,
+	minimum_value = 0,
+	maximum_value = 10000,
+	order = "ahi"
+  },
+  {
+	-- Matter Link (armor): Quatron per item at purity 1 (0 = free) --
+	type = "double-setting",
+	name = "MF-link-quatron",
+	setting_type = "runtime-global",
+	default_value = 1,
+	minimum_value = 0,
+	maximum_value = 1000,
+	order = "ahj"
   }
 })
