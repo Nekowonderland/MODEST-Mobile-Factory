@@ -68,6 +68,8 @@ local function isScalable(ent)
 	return scalable
 end
 
+DA.isScalable = isScalable
+
 -- Make the hidden machine work like slot.count machines, its modules included --
 function DA:applyScale(slot)
 	local ent = slot.assemblerEnt
@@ -538,7 +540,8 @@ function DA:lineMachineClicked(slotIndex, player, all)
 			return
 		end
 		if installed and (name ~= slot.assemblerItemName or quality ~= slot.assemblerEnt.quality.name) then
-			player.print({"gui-description.PLOtherMachine"})
+			-- Another machine: swap the whole stage (scripts/objects/machine-swap.lua) --
+			if self:swapByHand(slot, player) == false then player.print({"gui-description.PLWrongMachine"}) end
 			return
 		end
 		if installed == false and self:createStageMachine(slot, name, quality) == false then

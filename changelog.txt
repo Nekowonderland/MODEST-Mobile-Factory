@@ -23,6 +23,7 @@ Date: 29/12/2026
     - Process Line: the internal buffer keeps every quality separately
     - Process Line: a button fills the internal buffer from the Data Network
     - Data Assembler and Process Line: every machine or stage and the whole building can be stopped and started
+    - Data Assembler and Process Line: machines can be swapped for others without losing recipe, modules and settings, and upgraded from the Data Network with one click
     - Items that spoil are stored in age groups: only the oldest ones spoil, no longer the whole stock at once
     - Data Assembler and Process Line: machines take the oldest items first (or the freshest), and only as much as they use up in time
     - Data Assembler and Process Line: a reserve for breeding can be set, e.g. for bacteria

@@ -2,6 +2,8 @@
 
 -- Entity --
 dpE = table.deepcopy(data.raw["assembling-machine"]["chemical-plant"])
+-- Not the upgrade other mods give the chemical plant: it can't make the recipes of this one --
+dpE.next_upgrade = nil
 dpE.name = "DimensionalPlant"
 dpE.icon = "__Mobile_Factory__/graphics/icons/DimensionalPlant.png"
 dpE.icon_size = 32

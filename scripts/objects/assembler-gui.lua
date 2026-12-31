@@ -308,7 +308,8 @@ function DA:createWindow(GUITable, mainFrame)
 	local header = GAPI.addFlow(GUITable, "", slotsFrame, "horizontal")
 	header.style.vertical_align = "center"
 	header.style.left_margin = 6
-	GAPI.addLabel(GUITable, "DA.Counts", header, "", _mfWhite, {"gui-description.DACountsTT"}, true).style.width = cardWidth - 72
+	GAPI.addLabel(GUITable, "DA.Counts", header, "", _mfWhite, {"gui-description.DACountsTT"}, true).style.width = cardWidth - 104
+	GAPI.addButton(GUITable, "D.A.UpgradeAll", header, "item/upgrade-planner", "item/upgrade-planner", "", 24, true, true, nil, nil, {ID=self.entID})
 	addPauseButton(GUITable, header, "D.A.PauseAll", self.paused, "DAPauseAll", {ID=self.entID})
 	GAPI.addButton(GUITable, "D.A.ToggleAll", header, "utility/expand_dots", "utility/expand_dots", {"gui-description.DAToggleAllTT"}, 24, false, true, nil, nil, {ID=self.entID})
 	local slotsScrollPane = GAPI.addScrollPane(GUITable, "", slotsFrame)
@@ -343,6 +344,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 	self:updateStatus(GUITable)
 	self:updateBalance(GUITable)
 	self:updatePauseButton(GUITable, "D.A.PauseAll", self.paused, "DAPauseAll")
+	self:updateUpgradeAll(GUITable)
 	if self.isLine then self:updateBufferInfos(GUITable) end
 
 	-- planRevision: machines of a blueprint plan arrived --
@@ -374,6 +376,7 @@ function DA:getTooltipInfos(GUITable, mainFrame, justCreated)
 			end
 			local kind = self:updateSlotCard(GUITable, slot, i)
 			self:updatePauseButton(GUITable, "D.A.PauseSlot_" .. i, slot.paused, "DAPause")
+			self:updateUpgradeButton(GUITable, slot, i)
 			counts[kind] = counts[kind] + 1
 		end
 	end
@@ -382,7 +385,7 @@ end
 
 -- Changes when a card needs other elements: folded out, materials, products --
 function DA:cardKey(slot, slotIndex)
-	local parts = {slot.guiOpen and "open" or "closed", tostring(slot.assemblerItemName), tostring(self:slotCount()), tostring(#self:qualities()), DA.slotQuality(slot), self:freshKey(slot)}
+	local parts = {slot.guiOpen and "open" or "closed", tostring(slot.assemblerItemName), tostring(self:slotCount()), tostring(#self:qualities()), DA.slotQuality(slot), self:freshKey(slot), self:nextMachine(slot) or ""}
 	local inputs, outputs = self:getSlotIOInfo(slot)
 	for _, info in ipairs(inputs) do table.insert(parts, "<" .. info.type .. "/" .. info.name) end
 	for _, info in ipairs(outputs) do table.insert(parts, ">" .. info.type .. "/" .. info.name) end
@@ -479,7 +482,12 @@ function DA:fillSlotCard(GUITable, card, slot, slotIndex)
 	planLabel.style.maximal_width = 330
 
 	if installed then
-		addPauseButton(GUITable, row, "D.A.PauseSlot_" .. slotIndex, slot.paused, "DAPause", tags)
+		-- Below each other, so the card stays as wide as before --
+		local control = GAPI.addFlow(GUITable, "", row, "vertical")
+		control.style.horizontally_stretchable = false
+		control.style.vertical_spacing = 2
+		addPauseButton(GUITable, control, "D.A.PauseSlot_" .. slotIndex, slot.paused, "DAPause", tags)
+		self:addUpgradeButton(GUITable, control, slot, slotIndex)
 		local arrow = slot.guiOpen and "utility/collapse" or "utility/expand"
 		GAPI.addButton(GUITable, "D.A.CardToggle_" .. slotIndex, row, arrow, arrow, {"gui-description.DAToggleTT"}, 24, false, true, nil, nil, tags)
 		if slot.guiOpen then self:addSlotDetails(GUITable, card, slot, slotIndex) end

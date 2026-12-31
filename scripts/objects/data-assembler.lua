@@ -1164,6 +1164,9 @@ function DA:installAssembler(slotIndex, player)
     local slot = self.slots and self.slots[slotIndex]
     if slot == nil then return end
 
+    -- Another machine in hand: swap them (scripts/objects/machine-swap.lua) --
+    if self:swapByHand(slot, player) then return end
+
     if slot.assemblerEnt and slot.assemblerEnt.valid then
         self:takeOutMachines(slot, player)
         -- Fewer machines need fewer channels --
@@ -1601,6 +1604,15 @@ function DA.interaction(event, MFPlayer)
     if string.find(event.element.name, "D.A.CardToggle_", 1, true) or event.element.name == "D.A.ToggleAll" then
         local obj = storage.dataAssemblerTable[event.element.tags.ID]
         if valid(obj) == true then obj:toggleCard(event.element.tags.slotIndex) end
+        return
+    end
+
+    -- Upgrade the machines of one card or of the whole building --
+    if string.find(event.element.name, "D.A.Upgrade", 1, true) then
+        local obj = storage.dataAssemblerTable[event.element.tags.ID]
+        if valid(obj) == false then return end
+        obj:upgradeClicked(event.element.tags.slotIndex, getPlayer(MFPlayer.name))
+        markDirtyAndUpdate()
         return
     end
 
