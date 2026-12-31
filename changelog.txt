@@ -25,6 +25,7 @@ Date: 29/12/2026
     - Data Assembler and Process Line: machines take the oldest items first (or the freshest), and only as much as they use up in time
     - Data Assembler and Process Line: a reserve for breeding can be set, e.g. for bacteria
     - Resources Collector: 4 module slots, the Mining Productivity research and its own quality now count like for a mining drill
+    - Added the Interplanetary Uplink: Access Points of a planet stay connected while the Mobile Factory is on another one, with a small bandwidth and for Quatron (both are map settings)
     - Added the Stasis Card: items in a Deep Storage spoil slower, for Quatron (speed and price are map settings)
     - Added Crystallizer MK2 and MK3
     - Pocket Expansion now has 5 levels

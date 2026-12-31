@@ -535,7 +535,7 @@ function TRM:hubs()
 	return list
 end
 
--- Quatron per second the anchor, all terminals, hubs, ports and coupled Access Points take out of the Internal Quatron Cube --
+-- Quatron per second the anchor, uplinks, all terminals, hubs, ports and coupled Access Points take out of the Internal Quatron Cube --
 function TRM.quatronDemand(MF)
 	local total = 0
 	for _, terminal in pairs(storage.terminalTable or {}) do
@@ -552,6 +552,8 @@ function TRM.quatronDemand(MF)
 			end
 		end
 	end
+	-- Interplanetary Uplinks: what their traffic costs right now --
+	for _, uplink in pairs(MF ~= nil and MF.uplinks or {}) do total = total + (uplink.costRate or 0) end
 	-- Dimensional Anchor: the lasting need, without refilling its buffer --
 	local anchor = ANC.get(MF)
 	local cube = MF ~= nil and MF.internalQuatronObj or nil

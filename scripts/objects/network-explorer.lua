@@ -374,7 +374,8 @@ function NE:setActive(set)
 end
 
 -- Transfer Items from Deep Storage --
-function NE.transferItemsFromDS(DS, inv, count, quality)
+-- (remote: Interplanetary Uplink of the Network Explorer or nil, it limits the amount) --
+function NE.transferItemsFromDS(DS, inv, count, quality, remote)
 	
 	-- Check all values --
 	if DS == nil or inv == nil then return end
@@ -391,9 +392,11 @@ function NE.transferItemsFromDS(DS, inv, count, quality)
 
 	-- Send the Items to the Player Inventory --
 	if amount <= 0 then return end
+	if remote ~= nil then amount = math.min(amount, remote:budget()) end
 	local removed, spoil = DS:getItem(item, amount, quality)
 	if removed <= 0 then return end
 	local inserted = inv.insert(IS.stackDef(item, removed, quality, spoil))
+	if remote ~= nil then remote:spend(inserted) end
 
 	-- Give back what didn't fit --
 	if inserted < removed then
@@ -420,9 +423,12 @@ function NE.transferItemsFromDNInv(NE, inv, item, count, quality)
 
 	-- Send the Items to the Player Inventory --
 	if amount <= 0 then return end
+	local remote = CN.remoteLink(NE.networkAccessPoint)
+	if remote ~= nil then amount = math.min(amount, remote:budget()) end
 	local removed, spoil = DNInv:getItem(item, amount, quality)
 	if removed <= 0 then return end
 	local inserted = inv.insert(IS.stackDef(item, removed, quality, spoil))
+	if remote ~= nil then remote:spend(inserted) end
 
 	-- Give back what didn't fit --
 	if inserted < removed then
@@ -445,6 +451,9 @@ function NE.transferItemsFromPInv(PInv, NE, item, count, quality)
 	local amount = math.min(PInv.get_item_count({name=item, quality=quality}), count)
 	if half == true then amount = math.floor(amount/2) end
 	if amount <= 0 then amount = 1 end
+	local remote = CN.remoteLink(NE.networkAccessPoint)
+	if remote ~= nil then amount = math.min(amount, remote:budget()) end
+	if amount <= 0 then return end
 
 	-- Check how much the Data Network can take --
 	if NE.dataNetwork:canAcceptItem(item, amount, quality) == false then return end
@@ -453,6 +462,7 @@ function NE.transferItemsFromPInv(PInv, NE, item, count, quality)
 	local removed, spoil = IS.takeFromInventory(PInv, item, quality, amount)
 	if removed <= 0 then return end
 	local added = NE.dataNetwork:addItems(item, removed, quality, spoil)
+	if remote ~= nil then remote:spend(added) end
 
 	-- Give back what didn't fit --
 	if added < removed then
@@ -482,7 +492,11 @@ function NE.interaction(event, playerIndex)
 	if string.match(event.element.name, "N.E.DSR") then
 		local objId = event.element.tags.ID
 		local obj = storage.deepStorageTable[objId]
-		NE.transferItemsFromDS(obj, getMFPlayer(playerIndex).ent.get_main_inventory(), count, event.element.tags.quality)
+		-- The tags only know the Deep Storage, the Network Explorer is the one of the open window --
+		local window = getMFPlayer(playerIndex).GUI[_mfGUIName.TooltipGUI]
+		local explorer = window ~= nil and window.vars ~= nil and window.vars.currentObject or nil
+		local remote = explorer ~= nil and CN.remoteLink(explorer.networkAccessPoint) or nil
+		NE.transferItemsFromDS(obj, getMFPlayer(playerIndex).ent.get_main_inventory(), count, event.element.tags.quality, remote)
 		return
 	end
 	-- If it's a Data Network Inventory --

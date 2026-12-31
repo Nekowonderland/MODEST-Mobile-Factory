@@ -130,6 +130,13 @@ function Event.somethingWasPlaced(event)
 		elseif entName == "MFDimensionalRadar" and type ~= "entity-ghost" and RDR.get(getMFBySurface(entity.surface)) ~= nil then
 			MFPlayer.ent.print({"", locName, " ", {"gui-description.RadarOnlyOne"}})
 			destroyEntity = true
+		-- Interplanetary Uplink: outside, not on a platform, one per planet and Mobile Factory --
+		elseif entName == "MFInterplanetaryUplink" and getMFBySurface(entity.surface) ~= nil then
+			MFPlayer.ent.print({"", locName, " ", {"gui-description.PlaceableOutsideTheFactory"}})
+			destroyEntity = true
+		elseif entName == "MFInterplanetaryUplink" and type ~= "entity-ghost" and IPU.placeRefusal(entity.last_user ~= nil and getMF(entity.last_user.name) or playerMF, entity.surface) ~= nil then
+			MFPlayer.ent.print({"", locName, " ", {"gui-description." .. IPU.placeRefusal(entity.last_user ~= nil and getMF(entity.last_user.name) or playerMF, entity.surface)}})
+			destroyEntity = true
 		-- Only one terminal per Mobile Factory level --
 		elseif entName == "MFTerminal" and type ~= "entity-ghost" and TRM.canPlace(entity) == false then
 			MFPlayer.ent.print({"", locName, " ", {"gui-description.MFTerminalOnePerLevel"}})

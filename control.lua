@@ -64,6 +64,7 @@ require("scripts/objects/terminal.lua")
 require("scripts/objects/dimensional-anchor.lua")
 require("scripts/objects/anchor-gui.lua")
 require("scripts/objects/dimensional-radar.lua")
+require("scripts/objects/interplanetary-uplink.lua")
 require("scripts/objects/construction-laser.lua")
 
 -- When the mod init --

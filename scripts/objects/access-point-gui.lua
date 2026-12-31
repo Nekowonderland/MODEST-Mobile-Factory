@@ -30,6 +30,8 @@ function NAP:networkStatus()
 	if info.coupled then
 		info.bandwidth, info.usage = CN.uplinkBandwidth(self), self:uplinkUsage()
 		info.now = info.bandwidth * info.usage / 100
+		info.remote = CN.remoteLink(self)
+		if info.remote ~= nil then info.reason, info.tooltip = {"gui-description.IPUOnline"}, {"gui-description.IPUOnlineTT"} end
 	end
 	if infos.active ~= true then
 		-- A backup is no fault --
@@ -41,10 +43,15 @@ function NAP:networkStatus()
 		if CN.isHub(self) or CN.isTerminal(self) then
 			info.reason, info.tooltip = {"gui-description.MFNetBackboneMissing"}, {"gui-description.MFNetBackboneMissingTT"}
 		elseif self.uplinkPort ~= nil and CN.isOutside(self) then
-			info.reason = {"gui-description.MFNetCoupledOtherPlanet"}
+			info.reason, info.tooltip = {"gui-description.MFNetCoupledOtherPlanet"}, {"gui-description.MFNetCoupledOtherPlanetTT"}
+			local port = CN.getAP(self.uplinkPort)
+			local link = port ~= nil and IPU.get(port.MF, self.ent.surface.index) or nil
+			if link ~= nil and link.state ~= "same" then info.reason = {"", {"entity-name.MFInterplanetaryUplink"}, ": ", {"gui-description.IPUState-" .. link.state}} end
 		else
 			info.reason, info.tooltip = {"gui-description.MFNetNotCoupled"}, {"gui-description.MFNetNotCoupledTT"}
 		end
+	elseif info.remote ~= nil and info.remote:usage() >= 95 then
+		info.level, info.reason = "warn", {"gui-description.IPUFull"}
 	elseif info.usage >= 95 then
 		info.level, info.reason = "warn", {"gui-description.DAStatusUplinkFull"}
 	elseif info.max > 0 and info.used >= info.max then

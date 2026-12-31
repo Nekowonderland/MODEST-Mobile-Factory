@@ -138,5 +138,25 @@ data:extend({
 	minimum_value = 0,
 	maximum_value = 10000,
 	order = "ahf"
+  },
+  {
+	-- Interplanetary Uplink: items per second and uplink without research (0 = switched off) --
+	type = "double-setting",
+	name = "MF-interplanetary-bandwidth",
+	setting_type = "runtime-global",
+	default_value = 10,
+	minimum_value = 0,
+	maximum_value = 10000,
+	order = "ahg"
+  },
+  {
+	-- Interplanetary Uplink: Quatron per item at purity 1 (0 = free) --
+	type = "double-setting",
+	name = "MF-interplanetary-quatron",
+	setting_type = "runtime-global",
+	default_value = 5,
+	minimum_value = 0,
+	maximum_value = 10000,
+	order = "ahh"
   }
 })

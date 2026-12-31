@@ -150,6 +150,9 @@ local function qualityLevel(ent)
 end
 CN.qualityLevel = qualityLevel
 
+-- Bandwidth factor of the quality of an entity --
+function CN.qualityBandwidth(ent) return 1 + config.qualityBandwidthBonus * qualityLevel(ent) end
+
 -- Return the channel limit of an Access Point entity, including the quality bonus --
 function CN.apChannels(ent)
 	local apType = config.accessPoints[ent.name]
@@ -901,12 +904,25 @@ function CN.isCoupled(ap)
 	if port == nil or port.links == nil or port.links[ap.ent.unit_number] == nil then return false end
 	if CN.isPort(port) == false or port.dataNetwork ~= ap.dataNetwork then return false end
 	-- Planet rule: an AP outside the Mobile Factory only reaches the pool while the
-	-- Mobile Factory is on the same surface --
+	-- Mobile Factory is on the same surface, or through an Interplanetary Uplink --
 	if CN.isOutside(ap) then
 		local MF = port.MF
-		return MF ~= nil and MF.ent ~= nil and MF.ent.valid == true and MF.ent.surface == ap.ent.surface
+		if MF ~= nil and MF.ent ~= nil and MF.ent.valid == true and MF.ent.surface == ap.ent.surface then return true end
+		return CN.remoteLink(ap) ~= nil
 	end
 	return true
+end
+
+-- Return the Interplanetary Uplink this Access Point needs to reach the pool right now, or nil. --
+-- Everything that moves something past CN.view must respect its budget() and spend() --
+function CN.remoteLink(ap)
+	if ap == nil or ap.uplinkPort == nil or CN.legacy() then return nil end
+	local port = CN.getAP(ap.uplinkPort)
+	local MF = port ~= nil and port.MF or nil
+	if MF == nil or MF.uplinks == nil or ap.ent == nil or ap.ent.valid == false then return nil end
+	if MF.ent == nil or MF.ent.valid == false or MF.ent.surface == ap.ent.surface then return nil end
+	local link = IPU.get(MF, ap.ent.surface.index)
+	return link ~= nil and link:active() and link or nil
 end
 
 -- Return the Access Point serving this device, or nil if the device is offline --
@@ -965,6 +981,7 @@ local function refill(bucket, rate)
 	end
 	return bucket
 end
+CN.refill = refill
 
 -- Return the starvation factor of an AP: strongly reduced bandwidth without Quatron --
 local function starvedFactor(ap)
@@ -995,7 +1012,10 @@ function CN.uplinkBandwidth(ap)
 		bandwidth = math.min(bandwidth, portBandwidth / share)
 	end
 	-- The level bonus of the AP counts, the port only limits when it is starved --
-	return bandwidth * CN.apFactor(ap) * starvedFactor(port)
+	bandwidth = bandwidth * CN.apFactor(ap) * starvedFactor(port)
+	-- From another planet everything goes through the Interplanetary Uplink --
+	local remote = CN.remoteLink(ap)
+	return remote ~= nil and math.min(bandwidth, remote:bandwidth()) or bandwidth
 end
 
 -- Return the Network Storages that are online in the same AP domain as the device --
@@ -1043,6 +1063,7 @@ function CN.view(obj)
 	if v.coupled and CN.isPort(ap) == false then
 		d.uplink[ap.ent.unit_number] = d.uplink[ap.ent.unit_number] or {value=0, tick=game.tick}
 		v.uplink = refill(d.uplink[ap.ent.unit_number], CN.uplinkBandwidth(ap))
+		v.remote = CN.remoteLink(ap)
 	end
 	return v
 end
@@ -1060,7 +1081,8 @@ end
 function View:uplinkBudget()
 	if self.coupled ~= true then return 0 end
 	if self.uplink == nil then return math.huge end
-	return math.max(0, math.floor(self.uplink.value))
+	local value = math.max(0, math.floor(self.uplink.value))
+	return self.remote ~= nil and math.min(value, self.remote:budget()) or value
 end
 
 -- Fluid amount that may still be moved (pool only) --
@@ -1075,6 +1097,7 @@ function View:spendItems(count)
 	if self.uplink ~= nil then
 		self.uplink.value = self.uplink.value - count
 		CN.addUplinkFlow(self.ap.ent.unit_number, count)
+		if self.remote ~= nil then self.remote:spend(count) end
 	end
 end
 
@@ -1205,7 +1228,10 @@ function View:returnItems(item, amount, quality, spoilPercent)
 	CN.addTransfer(self.obj, -added)
 	if self.budget ~= nil then self.budget.value = self.budget.value + added end
 	-- Uplink only when everything came from the pool (no local storage), never over-refund --
-	if self.uplink ~= nil and #self.storages == 0 then self.uplink.value = self.uplink.value + added end
+	if self.uplink ~= nil and #self.storages == 0 then
+		self.uplink.value = self.uplink.value + added
+		if self.remote ~= nil then self.remote:spend(-added) end
+	end
 	return added
 end
 

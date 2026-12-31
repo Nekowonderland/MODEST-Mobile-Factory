@@ -58,6 +58,8 @@ function createTableList()
 	addObject{tableName="anchorTable", tag="ANC", objName="MFDimensionalAnchor", noPlaced=true, noOutside=true}
 	-- Dimensional Radar: one per Mobile Factory, anywhere in the Control Room and only there --
 	addObject{tableName="radarTable", tag="RDR", objName="MFDimensionalRadar", noOutside=true, canInCCAnywhere=true, onlyInCC=true}
+	-- Interplanetary Uplink: outside only, one per planet and Mobile Factory (IPU.placeRefusal) --
+	addObject{tableName="interplanetaryUplinkTable", tag="IPU", objName="MFInterplanetaryUplink", noInside=true}
 end
 
 -- Add an Object to the System --

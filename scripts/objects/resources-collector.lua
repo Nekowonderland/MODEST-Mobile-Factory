@@ -755,14 +755,18 @@ function RCL.sendOreToDN(obj)
 	if target == nil then return end
 
 	-- Send Items of one quality to a storage, return the amount that is left --
-	local function send(store, method, entry, count)
+	-- (from another planet only as much as the Interplanetary Uplink lets through) --
+	local remote = CN.remoteLink(obj.networkAccessPoint)
+	local function send(store, method, entry, amount)
+		local count = remote ~= nil and math.min(amount, remote:budget()) or amount
 		local inserted = count > 0 and store[method](store, entry.name, count, entry.quality) or 0
 		if inserted > 0 then
 			inv.remove({name=entry.name, count=inserted, quality=entry.quality})
 			-- Create the Projectile --
 			RCL.createOreBeam(obj, entry.name, target)
 		end
-		return count - inserted
+		if remote ~= nil and inserted > 0 then remote:spend(inserted) end
+		return amount - inserted
 	end
 
 	-- If the Selected Inventory is a Deep Storage --
@@ -818,6 +822,13 @@ function RCL.sendFluidToDN(obj)
 	-- Check the Target --
 	if target == nil then return end
 
+	-- Fluid that may go to a Deep Tank (limited by the Interplanetary Uplink from another planet) --
+	local remote, perUnit = CN.remoteLink(obj.networkAccessPoint), _mfNetworkConfig.fluidPerUnit
+	local function sendable(dtk, count)
+		count = math.min(count, dtk:availableSpace())
+		return remote ~= nil and math.min(count, remote:budget() * perUnit) or count
+	end
+
 	-- If the Selected Inventory is a Deep Tank --
 	if valid(obj.selectedDTK) == true then
 		-- Get the Deep Tank --
@@ -829,10 +840,11 @@ function RCL.sendFluidToDN(obj)
 		-- Check if the Resource Collector Tank has this Fluid --
 		local fluidCount = obj.tank.get_fluid_count(fluidName)
 		-- Try to send the Fluid count to the Deep Tank --
-		local inserted = dtk:addFluid{name=fluidName, amount=math.min(fluidCount, dtk:availableSpace())}
+		local inserted = dtk:addFluid{name=fluidName, amount=sendable(dtk, fluidCount)}
 		-- Remove the Items from the Inventory --
 		if inserted > 0 then
 			obj.tank.extract_fluid{name=fluidName, amount=inserted}
+			if remote ~= nil then remote:spend(inserted / perUnit) end
 			-- Create the Projectile --
 			RCL.createOreBeam(obj, fluidName, target)
 		end
@@ -845,10 +857,11 @@ function RCL.sendFluidToDN(obj)
 			-- Check all Deep Tank --
 			for _, dtk in pairs(obj.dataNetwork.DTKTable) do
 				-- Try to send the Fluids to the Deep Storage --
-				local inserted = dtk:addFluid{name=fluid, amount=math.min(count, dtk:availableSpace())}
+				local inserted = dtk:addFluid{name=fluid, amount=sendable(dtk, count)}
 				-- Remove the Fluids from the Inventory --
 				if inserted > 0 then
 					obj.tank.extract_fluid{name=fluid, amount=inserted}
+					if remote ~= nil then remote:spend(inserted / perUnit) end
 					-- Create the Projectile --
 					RCL.createOreBeam(obj, fluid, target)
 				end

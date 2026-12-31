@@ -111,6 +111,16 @@ _mfNetworkConfig.line = {
 	fluidFactor = 10,
 }
 
+-- INTERPLANETARY UPLINK (scripts/objects/interplanetary-uplink.lua) --
+-- bandwidth: items/s of one uplink, shared by all Access Points of its planet; quatron: per item --
+-- (defaults of the map settings MF-interplanetary-*), factor: bandwidth per level of the research --
+_mfNetworkConfig.interplanetary = {
+	bandwidth = 10,
+	quatron = 5,
+	prefix = "MFInterplanetaryBandwidth",
+	factor = {2.5, 5, 10},
+}
+
 -- Optional quality bonus (Space Age): per quality level, cables get more bandwidth, --
 -- Access Points more channels and more uplink bandwidth --
 _mfNetworkConfig.qualityBandwidthBonus = 0.3

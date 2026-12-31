@@ -143,11 +143,14 @@ function SB.readDevice(info, obj)
 	-- Shared with all other devices of this Access Point --
 	if info.coupled and CN.isPort(ap) == false and CN.isTerminal(ap) == false then
 		info.uplink, info.uplinkUsage = CN.uplinkBandwidth(ap), ap:uplinkUsage()
+		info.remote = CN.remoteLink(ap)
 	end
 	if info.coupled == false then
 		info.level, info.reason = "warn", {"gui-description.MFNetLocalOnly"}
 	elseif ap.starved == true or EI.energy(ap) <= 0 then
 		info.level, info.reason = "warn", {"gui-description.MFNetStarved"}
+	elseif info.remote ~= nil and info.remote:usage() >= 95 then
+		info.level, info.reason, info.uplinkFull = "warn", {"gui-description.IPUFull"}, true
 	elseif info.uplinkUsage ~= nil and info.uplinkUsage >= 95 then
 		info.level, info.reason, info.uplinkFull = "warn", {"gui-description.DAStatusUplinkFull"}, true
 	end
