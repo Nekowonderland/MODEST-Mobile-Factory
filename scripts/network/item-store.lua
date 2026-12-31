@@ -273,7 +273,9 @@ end
 -- Return true if a stack can be stored as a plain counter without losing data --
 function IS.isPlainStack(stack)
 	if stack.is_blueprint or stack.is_blueprint_book or stack.is_deconstruction_item or stack.is_upgrade_item then return false end
-	if stack.is_item_with_tags or stack.is_item_with_inventory or stack.is_item_with_entity_data then return false end
+	-- Structures that can keep their content in tags (always count as "with label" too): fine while empty --
+	if stack.is_item_with_tags then return next(stack.tags) == nil and stack.label == nil end
+	if stack.is_item_with_inventory or stack.is_item_with_entity_data then return false end
 	if stack.is_item_with_label or stack.is_selection_tool then return false end
 	if stack.is_armor and stack.grid ~= nil then return false end
 	return true

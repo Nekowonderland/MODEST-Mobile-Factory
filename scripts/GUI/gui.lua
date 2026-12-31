@@ -501,6 +501,13 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- If this is a Capacity Card Button of a Data Storage --
+	if string.sub(event.element.name, 1, 4) == "DSC." then
+		DS.interaction(event, player)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- If this is an Auto Sorter Button --
 	if string.sub(event.element.name, 1, 4) == "SBR." then
 		SBR.interaction(event, player, MFPlayer)

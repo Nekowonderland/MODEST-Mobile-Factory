@@ -33,6 +33,7 @@ Date: 31/12/2026
     - Data Assembler and Process Line: a reserve for breeding can be set, e.g. for bacteria
     - Resources Collector: 4 module slots, the Mining Productivity research and its own quality now count like for a mining drill
     - Added the Interplanetary Uplink: Access Points of a planet stay connected while the Mobile Factory is on another one, with a small bandwidth and for Quatron (both are map settings)
+    - Added the Capacity Card: up to 5 cards give a Data Storage more room, for Quatron (number, size and price are map settings)
     - Added the Stasis Card: items in a Deep Storage spoil slower, for Quatron (speed and price are map settings)
     - Added Crystallizer MK2 and MK3
     - Pocket Expansion now has 5 levels
@@ -41,7 +42,7 @@ Date: 31/12/2026
   Balancing:
     - The Crystallizer and the Dimensional Furnace have module slots
   Gui:
-    - New windows for the Data Assembler, Process Line, Access Points, Hubs, Terminals, Matter Interactor, Fluid Interactor, Dimensional Anchor, Deep Storage and Deep Tank
+    - New windows for the Data Assembler, Process Line, Access Points, Hubs, Terminals, Matter Interactor, Fluid Interactor, Dimensional Anchor, Deep Storage, Deep Tank and Data Storage
     - Data Assembler and Process Line: the production table shows the stock of the Data Network, unused stock is yellow
     - The new windows show the state of the network, Quatron and energy, and the reason if something does not work
     - Dimensional Anchor: the most important level is now on top, the lowest one rests first

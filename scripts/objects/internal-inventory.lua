@@ -59,7 +59,7 @@ end
 function INV:rescan()
 	self:migrate()
 	-- Get the max Capacity --
-	self.maxCapacity = _mfBaseMaxItems + (_mfDataStorageCapacity*self.dataNetwork:dataStoragesCount())
+	self.maxCapacity = _mfBaseMaxItems + self.dataNetwork:dataStoragesCapacity()
 	-- Get the used Capacity --
 	self.usedCapacity = 0
 	for _, qualities in pairs(self.items) do

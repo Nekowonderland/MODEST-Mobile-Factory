@@ -1,5 +1,5 @@
--- WINDOWS OF DEEP STORAGE AND DEEP TANK --
--- Extends DSR (deep-storage.lua) and DTK (deep-tank.lua), blocks from scripts/GUI/status-blocks.lua.
+-- WINDOWS OF DEEP STORAGE, DEEP TANK AND DATA STORAGE --
+-- Extends DSR (deep-storage.lua), DTK (deep-tank.lua) and DS (data-storage.lua), blocks from scripts/GUI/status-blocks.lua.
 -- Left: content (amount, in/out, forecast, qualities or temperature), right: settings.
 -- The elements are created once, a refresh only writes values: the filter and the text field stay.
 
@@ -210,4 +210,50 @@ function DTK:getTooltipInfos(GUITable, mainFrame, justCreated)
 	local filled = self.inventoryFluid ~= nil and self.inventoryCount > 0
 	SB.setRow(GUITable, "StoreTemperature", filled and {"gui-description.StoreValTemperature", math.floor((self.inventoryTemperature or 15) + 0.5)} or "-")
 	GUITable.vars["D.T.Empty"].enabled = filled
+end
+
+-------------------------------------------------- Data Storage --------------------------------------------------
+
+function DS:getTooltipInfos(GUITable, mainFrame, justCreated)
+	if justCreated == true then
+		mainFrame.clear()
+		GUITable.vars.GUITitle.caption = {"gui-description.DataStorage"}
+		local root = GAPI.addFrame(GUITable, "", mainFrame, "vertical")
+		root.style = "MFFrame1"
+		root.style.vertically_stretchable = true
+		root.style.minimal_width = 330
+		root.style.left_padding = 6
+		root.style.right_padding = 6
+		root.style.bottom_padding = 6
+		SB.addBlock(GUITable, root, "Capacity", {{"CapacityOwn"}, {"CapacityAll", true}, {"CapacityCards"}, {"CapacityQuatron"}})
+		-- Capacity Cards, not when the map setting switches them off --
+		if DS.maxCards() > 0 or self.cards > 0 then
+			local row = GAPI.addFlow(GUITable, "", root, "horizontal")
+			row.style.top_margin = 6
+			row.style.left_margin = 6
+			row.style.horizontal_spacing = 4
+			for _, button in ipairs({"Add", "Remove"}) do
+				local element = GAPI.addSimpleButton(GUITable, "DSC." .. button, row, {"gui-description.DSRCard" .. button}, {"gui-description.DSC" .. button .. "TT"}, true, {ID=self.entID})
+				element.style.minimal_width = 0
+				element.style.width = 88
+			end
+		end
+	end
+
+	local rate, inv = Util.toRNumber, self.MF.II
+	local info = {level="good", reason={"gui-description.DAStatusOK"}}
+	if inv.usedCapacity >= inv.maxCapacity then info = {level="warn", reason={"gui-description.StoreFull"}} end
+	if self.cardState == "quatron" then info = {level="bad", reason={"gui-description.CapacityState-quatron"}} end
+	SB.setState(GUITable, "Capacity", info, "")
+	SB.setRow(GUITable, "CapacityOwn", {"gui-description.CapacityValOwn", rate(self:capacity())})
+	local share = inv.maxCapacity > 0 and inv.usedCapacity / inv.maxCapacity or 0
+	SB.setRow(GUITable, "CapacityAll", {"gui-description.StoreValAmount", rate(inv.usedCapacity), rate(inv.maxCapacity), SB.percent(share)}, share, share >= 1 and "warn" or "good", inv.usedCapacity .. "/" .. inv.maxCapacity)
+	SB.showRow(GUITable, "CapacityCards", GUITable.vars["DSC.Add"] ~= nil)
+	SB.showRow(GUITable, "CapacityQuatron", self.cards > 0)
+	SB.setRow(GUITable, "CapacityCards", {"gui-description.CapacityValCards", self.cards, DS.maxCards(), rate(settings.global["MF-capacity-items"].value)})
+	SB.setRow(GUITable, "CapacityQuatron", {"gui-description.CapacityState-" .. (self.cardState or "off"), string.format("%.3g", self:cardCost())})
+	if GUITable.vars["DSC.Add"] ~= nil then
+		GUITable.vars["DSC.Add"].enabled = self.cards < DS.maxCards()
+		GUITable.vars["DSC.Remove"].enabled = self.cards > 0
+	end
 end

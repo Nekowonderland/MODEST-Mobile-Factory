@@ -178,5 +178,35 @@ data:extend({
 	minimum_value = 0,
 	maximum_value = 1000,
 	order = "ahj"
+  },
+  {
+	-- Capacity Card of a Data Storage: items per card --
+	type = "int-setting",
+	name = "MF-capacity-items",
+	setting_type = "runtime-global",
+	default_value = 2000,
+	minimum_value = 0,
+	maximum_value = 1000000,
+	order = "ahk"
+  },
+  {
+	-- Capacity Card: Quatron per second and card at purity 1 (0 = free) --
+	type = "double-setting",
+	name = "MF-capacity-quatron",
+	setting_type = "runtime-global",
+	default_value = 0.5,
+	minimum_value = 0,
+	maximum_value = 1000,
+	order = "ahl"
+  },
+  {
+	-- Capacity Card: cards per Data Storage (0 = switched off) --
+	type = "int-setting",
+	name = "MF-capacity-cards",
+	setting_type = "runtime-global",
+	default_value = 5,
+	minimum_value = 0,
+	maximum_value = 100,
+	order = "ahm"
   }
 })

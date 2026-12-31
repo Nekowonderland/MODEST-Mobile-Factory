@@ -1,4 +1,8 @@
 -- DATA STORAGE OBJECT --
+-- Adds capacity to the Internal Inventory. Capacity Cards (MFCapacityCard, inserted in the window,
+-- scripts/objects/storage-gui.lua) add more as long as the Internal Quatron Cube pays for them.
+-- Without Quatron only the additional room is gone: the inventory keeps everything, but takes
+-- nothing new while it is above its capacity. Numbers: map settings MF-capacity-*
 
 -- Create the Data Storage base object --
 DS = {
@@ -9,7 +13,10 @@ DS = {
 	animID = 0,
 	updateTick = 150,
 	lastUpdate = 0,
-	dataNetwork = nil
+	dataNetwork = nil,
+	cards = 0, -- inserted Capacity Cards
+	cardState = nil, -- "on", "off" (map setting), "quatron" (none left), nil: no card
+	cardTick = nil -- last time the cards were paid
 }
 
 -- Constructor --
@@ -71,32 +78,74 @@ function DS:update()
 	if rendering_is_valid(self.animID) == false then
 		self.animID = rendering.draw_animation{animation="DataStorageA", target={self.ent.position.x,self.ent.position.y-1.2}, surface=self.ent.surface, render_layer=131}
 	end
-	
+
+	self:updateCards()
+
 end
 
--- Tooltip Infos --
-function DS:getTooltipInfos(GUITable, mainFrame, justCreated)
+-- Highest number of Capacity Cards --
+function DS.maxCards() return settings.global["MF-capacity-cards"].value end
 
-	if justCreated == true then
+-- Cards that count: the map setting can be lower than what is already inserted --
+function DS:activeCards() return math.min(self.cards, DS.maxCards()) end
 
-		-- Set the GUI Title --
-		GUITable.vars.GUITitle.caption = {"gui-description.DataStorage"}
+-- Quatron per second of all cards, like every other cost cheaper with a higher purity --
+function DS:cardCost()
+	local cube = self.MF.internalQuatronObj
+	return self:activeCards() * settings.global["MF-capacity-quatron"].value / math.max(1, cube ~= nil and EI.energyLevel(cube) or 1) ^ _mfNetworkConfig.quatronCostPower
+end
 
-		-- Create the Information Frame --
-		local infoFrame = GAPI.addFrame(GUITable, "InformationFrame", mainFrame, "vertical", true)
-		infoFrame.style = "MFFrame1"
-		infoFrame.style.vertically_stretchable = true
-		infoFrame.style.minimal_width = 200
-		infoFrame.style.left_margin = 3
-		infoFrame.style.left_padding = 3
-		infoFrame.style.right_padding = 3
-
-		-- Create the Tite --
-		GAPI.addSubtitle(GUITable, "", infoFrame, {"gui-description.Information"})
-
-		-- Add the Capacity added --
-		GAPI.addLabel(GUITable, "", infoFrame, {"gui-description.DSAddedCapacity", _mfDataStorageCapacity}, _mfOrange)
-
+-- Pay the cards for the time since the last update --
+function DS:updateCards()
+	local elapsed = math.min(game.tick - (self.cardTick or game.tick), 600)
+	self.cardTick = game.tick
+	if self.cards <= 0 then self.cardState = nil return end
+	if self:activeCards() <= 0 then self.cardState = "off" return end
+	local cube, cost = self.MF.internalQuatronObj, self:cardCost()
+	if cost > 0 then
+		-- An empty cube must not count as paid when no time has passed (card just inserted) --
+		if cube == nil or cube.ent == nil or cube.ent.valid == false or EI.energy(cube) < math.max(cost, cost * elapsed / 60) then self.cardState = "quatron" return end
+		EI.removeEnergy(cube, cost * elapsed / 60)
 	end
-
+	self.cardState = "on"
 end
+
+-- Items this Data Storage makes room for. On a level at rest nothing is paid, so the cards rest too --
+function DS:capacity()
+	local paid = self.cardState == "on" and game.tick - (self.cardTick or 0) <= 600
+	return _mfDataStorageCapacity + (paid and self:activeCards() * settings.global["MF-capacity-items"].value or 0)
+end
+
+-- Item Tags to Content --
+function DS:itemTagsToContent(tags)
+	self.cards = tags.cards or 0
+	self:updateCards()
+end
+
+-- Content to Item Tags (without cards the item stays stackable) --
+function DS:contentToItemTags(tags)
+	if self.cards <= 0 then return end
+	tags.set_tag("Infos", {cards=self.cards})
+	tags.custom_description = {"", tags.prototype.localised_description, {"item-description.DataStorageC", self.cards}}
+end
+
+-- Insert / take out Capacity Cards, with Shift as many as possible --
+function DS.interaction(event, player)
+	local obj = storage.dataStorageTable[event.element.tags.ID]
+	local inv = player ~= nil and player.get_main_inventory() or nil
+	if valid(obj) == false or inv == nil then return end
+	local wanted = event.shift and 1000 or 1
+	if event.element.name == "DSC.Add" then
+		wanted = math.min(wanted, DS.maxCards() - obj.cards)
+		if wanted <= 0 then return end
+		local count = inv.remove{name="MFCapacityCard", count=wanted}
+		if count <= 0 then player.print({"gui-description.DSCNoCard"}) end
+		obj.cards = obj.cards + count
+	elseif obj.cards > 0 then
+		obj.cards = obj.cards - inv.insert{name="MFCapacityCard", count=math.min(wanted, obj.cards)}
+	end
+	obj:updateCards()
+	obj.MF.II:rescan()
+end
+
+-- (Window: scripts/objects/storage-gui.lua) --

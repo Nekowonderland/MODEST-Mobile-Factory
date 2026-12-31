@@ -229,6 +229,13 @@ function DN:dataStoragesCount()
 	return table_size(self.dataStorageTable)
 end
 
+-- Return the capacity all Data Storages add to the Internal Inventory --
+function DN:dataStoragesCapacity()
+	local capacity = 0
+	for _, ds in pairs(self.dataStorageTable) do capacity = capacity + ds:capacity() end
+	return capacity
+end
+
 -- Return the closer Network Access Point --
 function DN:getCloserNAP(obj)
 	-- Check the Object --

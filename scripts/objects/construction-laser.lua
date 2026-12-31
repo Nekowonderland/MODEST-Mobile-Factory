@@ -32,18 +32,12 @@ local function isMobileFactory(name)
 	return string.match(name, "MobileFactory") ~= nil
 end
 
--- Can the stack be stored as a plain counter? Items with tags are fine as long as they are empty --
-local function isPlain(stack)
-	if IS.isPlainStack(stack) then return true end
-	return stack.is_item_with_tags == true and next(stack.tags) == nil
-end
-
 -- Send the whole content of a script inventory to the Data Network, then the trunk, then the ground --
 local function storeInventory(MF, inv, surface, position)
 	local trunk = MF.ent.get_inventory(defines.inventory.car_trunk)
 	for i = 1, #inv do
 		local stack = inv[i]
-		if stack.valid_for_read and isPlain(stack) then
+		if stack.valid_for_read and IS.isPlainStack(stack) then
 			local quality, spoil = IS.stackInfos(stack)
 			local added = MF.dataNetwork:addItems(stack.name, stack.count, quality, spoil)
 			if added >= stack.count then stack.clear() elseif added > 0 then stack.count = stack.count - added end
@@ -149,7 +143,7 @@ local function buildItemRequest(MF, proxy)
 			local stack = inv ~= nil and inv[pos.stack + 1] or nil
 			if stack ~= nil and stack.valid_for_read then
 				local count = math.min(stack.count, pos.count or 1)
-				if isPlain(stack) and MF.dataNetwork:canAcceptItem(stack.name, count, IS.quality(stack.quality)) then
+				if IS.isPlainStack(stack) and MF.dataNetwork:canAcceptItem(stack.name, count, IS.quality(stack.quality)) then
 					local quality, spoil = IS.stackInfos(stack)
 					local added = MF.dataNetwork:addItems(stack.name, count, quality, spoil)
 					if added >= stack.count then stack.clear() else stack.count = stack.count - added end
@@ -261,11 +255,11 @@ end
 local function mineGroundItem(MF, entity)
 	local stack = entity.stack
 	local surface, position = entity.surface, entity.position
-	if isPlain(stack) and MF.dataNetwork:canAcceptItem(stack.name, stack.count, IS.quality(stack.quality)) == false then return false end
+	if IS.isPlainStack(stack) and MF.dataNetwork:canAcceptItem(stack.name, stack.count, IS.quality(stack.quality)) == false then return false end
 	return withInventory(1, function(inv)
 		-- Items with data that fit nowhere stay on the ground --
 		local trunk = MF.ent.get_inventory(defines.inventory.car_trunk)
-		if isPlain(stack) == false and (trunk == nil or trunk.can_insert(stack) == false) then return false end
+		if IS.isPlainStack(stack) == false and (trunk == nil or trunk.can_insert(stack) == false) then return false end
 		inv[1].set_stack(stack)
 		entity.destroy()
 		storeInventory(MF, inv, surface, position)
@@ -312,7 +306,7 @@ local function mineEntity(MF, entity)
 			if products ~= nil and products[1] ~= nil and products[1].type == "item" then
 				saved.set_stack{name=products[1].name, count=1, quality=entity.quality.name}
 				objTable.contentToItemTags(obj, saved)
-				if isPlain(saved) then
+				if IS.isPlainStack(saved) then
 					saved.clear()
 				else
 					local trunk = MF.ent.get_inventory(defines.inventory.car_trunk)
@@ -326,10 +320,10 @@ local function mineEntity(MF, entity)
 			return false
 		end
 		-- The saved Item replaces the empty one that was just mined --
-		if saved.valid_for_read and isPlain(saved) == false then
+		if saved.valid_for_read and IS.isPlainStack(saved) == false then
 			for i = 1, #inv - 1 do
 				local stack = inv[i]
-				if stack.valid_for_read and stack.name == saved.name and isPlain(stack) then
+				if stack.valid_for_read and stack.name == saved.name and IS.isPlainStack(stack) then
 					stack.count = stack.count - 1
 					break
 				end

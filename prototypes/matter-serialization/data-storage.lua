@@ -51,7 +51,7 @@ data:extend{dsE}
 
 -- Item --
 local dsI = {}
-dsI.type = "item"
+dsI.type = "item-with-tags"
 dsI.name = "DataStorage"
 dsI.icon = "__Mobile_Factory__/graphics/matter-serialization/DataStorageI.png"
 dsI.icon_size = 64
