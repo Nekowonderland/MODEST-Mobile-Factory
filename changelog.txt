@@ -37,6 +37,7 @@ Date: 31/12/2026
     - Added the Stasis Card: items in a Deep Storage spoil slower, for Quatron (speed and price are map settings)
     - Added Crystallizer MK2 and MK3
     - Pocket Expansion now has 5 levels
+    - Gun Deck: colored range circles per turret type, while pointing at the Mobile Factory or always, every type can be switched off in the options window (replaces the debug display)
     - Gun Deck: the options window can switch back to the old scripted shooting and place turrets on the outside
     - The Data Network keeps the quality and the spoilage of items
   Balancing:

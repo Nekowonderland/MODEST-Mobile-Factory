@@ -146,6 +146,34 @@ function GUI.updateOptionGUIMFTab(GUITable)
 				checkBox.enabled = arc == false
 			end
 		end
+
+		-- Range circles: when, and one Checkbox per Turret type --
+		local range = GD.rangeOptions(GUITable.MFPlayer)
+		GAPI.addLabel(GUITable, "", flow, {"gui-description.GunDeckRange"}, nil, {"gui-description.GunDeckRangeTT"}, false, nil, _mfLabelType.yellowTitle)
+		local modes, selected = {}, 1
+		for i, mode in ipairs(GD.rangeModes) do
+			modes[i] = {"gui-description.GunDeckRange-" .. mode}
+			if mode == range.mode then selected = i end
+		end
+		GAPI.addDropDown(GUITable, "Opt.GUI.GunDeckRangeMode", flow, modes, selected, false, {"gui-description.GunDeckRangeTT"})
+		local turrets, all = {}, true
+		for _, group in ipairs(MF.ent ~= nil and MF.ent.valid and GD.rangeGroups(MF) or {}) do
+			local last = turrets[#turrets]
+			if last == nil or last.name ~= group.name then
+				last = {name=group.name, count=0}
+				turrets[#turrets + 1] = last
+				if range.hidden[group.name] == true then all = false end
+			end
+			last.count = last.count + group.count
+		end
+		if #turrets > 0 then
+			GAPI.addCheckBox(GUITable, "Opt.GUI.GunDeckRangeAll", flow, {"gui-description.GunDeckRangeAll"}, {"gui-description.GunDeckRangeAllTT"}, all)
+		end
+		for _, turret in ipairs(turrets) do
+			local color = GD.rangeColor(range, turret.name)
+			local text = {"", string.format("[color=%.2f,%.2f,%.2f]⬤[/color] ", color[1], color[2], color[3]), "[entity=" .. turret.name .. "] ", prototypes.entity[turret.name].localised_name, " (" .. turret.count .. ")"}
+			GAPI.addCheckBox(GUITable, "Opt.GUI.GunDeckRangeType" .. turret.name, flow, text, {"gui-description.GunDeckRangeTypeTT"}, range.hidden[turret.name] ~= true, false, {turret=turret.name})
+		end
 	end
 
 end
@@ -288,9 +316,5 @@ function GUI.updateOptionGUISystemTab(GUITable)
 	if script.active_mods["Mobile_Factory-Erya"] == nil or script.active_mods["Mobile_Factory-Erya"] < "0.4.0" or MFPlayer.ent.admin == false then
 		EryaDebugCheckbox.enabled = false
 	end
-
-	-- Add the GunDeck Debug Option --
-	GAPI.addLabel(GUITable, "", flow, {"gui-description.GunDeckDebugLabel"}, nil, "", false, nil, _mfLabelType.yellowTitle)
-	GAPI.addCheckBox(GUITable, "Opt.GUI.GunDeckDebugOption", flow, {"gui-description.GunDeckDebugOption"}, {"gui-description.GunDeckDebugOptionTT"}, MFPlayer.varTable.gunDeckDebug or false)
 
 end

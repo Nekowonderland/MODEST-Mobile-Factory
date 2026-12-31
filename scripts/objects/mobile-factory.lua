@@ -388,6 +388,7 @@ function MF:update(event)
 		if mfCall(GD.updateCombat, self) == true then
 			player.print({"gui-description.UpdateMF_GunDeckFailed", self.name})
 		end
+		mfCall(GD.updateRange, self)
 	end
 	-- Update the Sync Area --
 	-- if tick%_eventTick30 == 0 then self:updateSyncArea() end

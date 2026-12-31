@@ -136,12 +136,6 @@ local function orientationDelta(a, b)
     return math.abs((a - b + 0.5) % 1 - 0.5)
 end
 
--- Point at the given absolute orientation and distance from {0,0} (debug drawing only).
-local function orientationToOffset(orientationFrac, distance)
-    local rad = orientationFrac * 2 * math.pi
-    return {x = distance * math.sin(rad), y = -distance * math.cos(rad)}
-end
-
 -- Register a turret placed on the Gun Deck surface
 function GD.registerTurret(MF, entity)
     if MF.gunDeck == nil then MF.gunDeck = {turrets = {}} end
@@ -232,60 +226,6 @@ local function fireLaser(MF, surface, target, energyCost, damage, dealer, damage
     target.damage(damage, getForce(MF.player), damageType or "laser", nil, dealer)
     surface.create_entity{name="explosion-hit", position=targetPos}
     return true
-end
-
--- Debug: enemyCount -1 = still accumulating, 0 = ready/no enemies, >0 = firing
--- lineIdx 0-based: each turret gets its own row above the tank
-local function drawDebug(surface, tankPos, td, tankHalfSize, enemyCount, lineIdx, tankOrientation)
-    local circleColor = enemyCount > 0  and {r=1,   g=0,   b=0,   a=0.8}
-                     or enemyCount == 0 and {r=1,   g=0.6, b=0,   a=0.5}
-                     or                    {r=0.5, g=0.5, b=0.5, a=0.4}
-    local radius = td.range + tankHalfSize
-    rendering.draw_circle{
-        surface      = surface,
-        target       = tankPos,
-        radius       = radius,
-        color        = circleColor,
-        width        = 2,
-        time_to_live = _eventTick30 + 5,
-    }
-    -- Turrets with a restricted firing arc: draw the two arc edges as lines so the range
-    -- circle above doesn't falsely suggest 360° coverage.
-    if td.turnRange < 1 then
-        local facing  = turretFacing(td, tankOrientation)
-        local halfArc = math.min(td.turnRange, 0.5) / 2
-        for _, edge in ipairs({facing - halfArc, facing + halfArc}) do
-            local off = orientationToOffset(edge % 1, radius)
-            rendering.draw_line{
-                surface      = surface,
-                from         = tankPos,
-                to           = {x = tankPos.x + off.x, y = tankPos.y + off.y},
-                color        = circleColor,
-                width        = 2,
-                time_to_live = _eventTick30 + 5,
-            }
-        end
-    end
-    local inv = td.turretType == "bullet" and td.entity.get_inventory(defines.inventory.turret_ammo) or nil
-    local ammoStr = inv and tostring(inv.get_item_count()) or "n/a"
-    local statusStr
-    if enemyCount == -1 then
-        statusStr = "accu:" .. math.floor(td.accumulator or 0) .. "/" .. math.floor(td.baseCooldown)
-    elseif enemyCount == 0 then
-        statusStr = "READY"
-    else
-        statusStr = "FIRE×" .. enemyCount
-    end
-    local name = td.entity.name:gsub("hero%-turret%-%d+%-for%-", ""):sub(1, 16)
-    rendering.draw_text{
-        surface      = surface,
-        target       = {x = tankPos.x, y = tankPos.y - 5 - lineIdx * 1.1},
-        text         = "[GD:" .. name .. "] " .. statusStr .. "  ammo:" .. ammoStr .. "  sf:" .. (td.shotsFired or 0),
-        color        = {r=1, g=1, b=0},
-        scale        = 0.9,
-        time_to_live = _eventTick30 + 5,
-        alignment    = "center",
-    }
 end
 
 -- Enemy types every turret shoots at. Other types (e.g. the demolishers of Vulcanus, "segmented-unit")
@@ -379,9 +319,6 @@ function GD.updateCombat(MF)
         end
     end
 
-    local mfp = getMFPlayer(MF.player)
-    local debugEnabled = mfp and mfp.varTable and mfp.varTable.gunDeckDebug
-
     local pbox = MF.ent.prototype.selection_box
     local tankHalfSize = math.max(
         math.abs(pbox.left_top.x), math.abs(pbox.right_bottom.x),
@@ -399,19 +336,13 @@ function GD.updateCombat(MF)
         turretSnapshot[#turretSnapshot + 1] = {unitNum, td}
     end
 
-    local debugLine = 0
     local enemyCache = {}
     for _, entry in ipairs(turretSnapshot) do
         local unitNum, td = entry[1], entry[2]
         if td.entity == nil or not td.entity.valid then
             GD.removeTwin(MF, td)
             MF.gunDeck.turrets[unitNum] = nil
-        elseif td.twin ~= nil then
-            if debugEnabled and td.twin.valid then
-                drawDebug(surface, td.twin.position, td, 0, td.twin.shooting_target ~= nil and 1 or 0, debugLine, MF.ent.orientation)
-                debugLine = debugLine + 1
-            end
-        elseif td.turretType ~= nil then
+        elseif td.twin == nil and td.turretType ~= nil then
             td.accumulator = (td.accumulator or 0) + _eventTick30
             -- Turrets registered before turnRange/gdDirection existed (older save, not yet
             -- through GD.reconstruct) won't have these fields on td - default them here so
@@ -440,9 +371,7 @@ function GD.updateCombat(MF)
             local damageMod = td.damageModifier * (1 + dmgBonus) * (1 + GD.turretAttackBonus(force, td.entity))
 
             -- Only search for enemies once we have enough accumulated ticks to fire
-            if td.accumulator < effectiveCooldown then
-                if debugEnabled then drawDebug(surface, tankPos, td, tankHalfSize, -1, debugLine, MF.ent.orientation) end
-            else
+            if td.accumulator >= effectiveCooldown then
                 local ranks, ignoreOthers, types = targetSettings(td.entity)
                 local enemies = allowedTargets(
                     findEnemies(enemyCache, surface, tankPos, td.range + tankHalfSize, types, enemyForces),
@@ -465,8 +394,6 @@ function GD.updateCombat(MF)
                     end
                     enemies = inArc
                 end
-
-                if debugEnabled then drawDebug(surface, tankPos, td, tankHalfSize, #enemies, debugLine, MF.ent.orientation) end
 
                 if #enemies > 0 then
                     -- Fire once per cooldown period until accumulator is drained or firing fails
@@ -523,7 +450,6 @@ function GD.updateCombat(MF)
                     td.accumulator = math.min(td.accumulator, effectiveCooldown * 2)
                 end
             end
-            debugLine = debugLine + 1
         end
     end
 end

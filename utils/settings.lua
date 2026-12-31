@@ -234,8 +234,6 @@ _MFResearches["MFDimensionalAnchor"] = "createDimensionalAnchor"
 -- Gun Deck build area: half width of the square per extension research (index 1 = no extension, 20x20) --
 _mfGunDeckSizes = {10, 15, 20, 25}
 
--- Gun Deck debug: draws range circles and turret state text in-game (toggled per-player via Options GUI)
-_mfGunDeckDebug = false
 
 -- Gun Deck: damage per shot for known bullet ammo types.
 -- Used as fallback if the prototype action chain is not accessible at runtime.

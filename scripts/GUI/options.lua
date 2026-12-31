@@ -29,6 +29,20 @@ function GUI.readOptions(option, player)
 		GD.options(MF).outside[option.tags.turret] = option.state == true or nil
 	end
 
+	if string.match(name, "^Opt%.GUI%.GunDeckRange") then
+		local range = GD.rangeOptions(MFPlayer)
+		if name == "Opt.GUI.GunDeckRangeMode" then
+			range.mode = GD.rangeModes[option.selected_index] or range.mode
+		elseif name == "Opt.GUI.GunDeckRangeAll" then
+			-- On: show every type, off: hide those that are on the Gun Deck now --
+			range.hidden = {}
+			for _, group in ipairs(option.state == false and MF.ent ~= nil and MF.ent.valid and GD.rangeGroups(MF) or {}) do range.hidden[group.name] = true end
+		else
+			range.hidden[option.tags.turret] = option.state == false or nil
+		end
+		GD.updateRange(MF)
+	end
+
 	------------------- GUI -------------------
 
 	if string.match(name, "Opt.GUI.MainGUIButtonsVisible") then
@@ -127,10 +141,6 @@ function GUI.readOptions(option, player)
 	if name == "Opt.GUI.EryaDebugOption" then
 		MFPlayer.varTable.EryaDebug = option.state
 		remote.call("EryaCom", "showDebug", option.state)
-	end
-
-	if name == "Opt.GUI.GunDeckDebugOption" then
-		MFPlayer.varTable.gunDeckDebug = option.state
 	end
 
 	------------------- Update the Option GUI -------------------

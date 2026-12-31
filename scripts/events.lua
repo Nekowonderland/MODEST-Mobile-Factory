@@ -104,6 +104,8 @@ end
 function Event.selectedEntityChanged(event)
 	-- Cable Network: show the channel/bandwidth status of cables and devices --
 	CN.onSelectedEntityChanged(event)
+	-- Gun Deck: range circles while pointing at the Mobile Factory --
+	GD.onSelectedEntityChanged(event)
 	-- -- Get the Player --
 	-- local player = getPlayer(event.player_index)
 	-- -- Check the Player and the Entity --
