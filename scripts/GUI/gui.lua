@@ -633,6 +633,13 @@ function GUI.onGuiElemChanged(event)
 		return
 	end
 
+	-- If this is a Network Explorer (search text, by type or by storage) --
+	if string.sub(event.element.name, 1, 4) == "N.E." then
+		NE.interaction(event, playerIndex)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
 	-- If this is an Auto Sorter --
 	if string.sub(event.element.name, 1, 4) == "SRT." then
 		SRT.interaction(event, player)
@@ -685,4 +692,7 @@ function GUI.onStringTranslated(event)
 	-- Add the Localised String --
 	GUITable.vars.tmpLocal = GUITable.vars.tmpLocal or {}
 	GUITable.vars.tmpLocal[event.localised_string[1]] = event.result
+	-- With the parameters: many names of other mods are put together --
+	GUITable.vars.translated = GUITable.vars.translated or {}
+	if event.translated then GUITable.vars.translated[helpers.table_to_json(event.localised_string)] = event.result end
 end

@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.12.1
-Date: 29/12/2026
+Date: 31/12/2026
   Major Features:
     - Ported to Factorio 2.1
     - MF_Base and Mobile_Factory_Graphics are now part of this mod and are no longer needed
@@ -44,8 +44,11 @@ Date: 29/12/2026
     - The new windows show the state of the network, Quatron and energy, and the reason if something does not work
     - Dimensional Anchor: the most important level is now on top, the lowest one rests first
     - The Terminal shows how long the Quatron of the Mobile Factory lasts
+    - Network Explorer and Terminal: the network inventory is grouped by type like the crafting menu, groups can be folded, a switch goes back to the view by storage
+    - Network Explorer and Terminal: the search reacts while typing
   Optimizations:
     - Data Assembler and Process Line: furnaces no longer search all recipes on every update
+    - Network Explorer and Terminal: the item list is only built again when a kind of item appears or disappears
   Changes:
     - The old wireless Data Network can be switched on again with a startup setting
     - The Terminal of the Control Room supplies the Access Points there with Quatron from the Internal Quatron Cube
@@ -70,6 +73,9 @@ Date: 29/12/2026
     - Jump Drive window: fixed an error with saved locations while the Mobile Factory is picked up
     - Information window: the bar of a Deep Tank uses its maximum, an invalid Deep Storage no longer hides the others
     - Fixed wrong titles and missing texts in some windows
+    - Fluid Interactor: a blueprint without a target no longer picks any Deep Tank without a filter
+    - Dimensional Plant: no longer has the upgrade other mods give to the chemical plant
+    - Network Explorer and Terminal: special characters in the search no longer cause an error, translated names of the items in the player inventory and of other mods are found
 ---------------------------------------------------------------------------------------------------
 Version: 0.12.0
 Date: 26/04/2026

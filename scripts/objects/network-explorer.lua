@@ -166,6 +166,9 @@ function NE:getTooltipInfos(GUITable, mainFrame, justCreated)
 		local textField = GAPI.addTextField(GUITable, "N.E.SearchTextField", searchFlow, "", "", true, false, false, false, false)
 		textField.style.maximal_width = 130
 
+		-- By type or by storage --
+		NE.addModeSwitch(GUITable, informationFrame, MFPlayer)
+
 		-- Add the Line --
 		GAPI.addLine(GUITable, "", informationFrame, "horizontal")
 
@@ -188,23 +191,15 @@ function NE:getTooltipInfos(GUITable, mainFrame, justCreated)
 
 	end
 
-	-- Get the Scroll Pane and the Text Field --
-	local inventoryScrollPane = GUITable.vars.InventoryScrollPane
-	local playerInventoryScrollPane = GUITable.vars.PlayerInventoryScrollPane
+	-- Get the Text Field --
 	local textField = GUITable.vars["N.E.SearchTextField"]
 
-	-- Clear the Scroll Panes --
-	inventoryScrollPane.clear()
-	playerInventoryScrollPane.clear()
-
 	-- Check the Data Network --
+	if justCreated == true or self.active == false then self:clearLists(GUITable) end
 	if self.active == false then return end
 
-	-- Create the Data Network Inventory --
-	self:createDNInventory(GUITable, inventoryScrollPane, textField.text)
-
-	-- Create the Player Inventory --
-	self:createPlayerInventory(GUITable, MFPlayer, playerInventoryScrollPane, textField.text)
+	-- Show both Inventories --
+	self:updateLists(GUITable, MFPlayer, textField.text)
 
 	-- Update the Network Capacity Label --
 	local inv = self.dataNetwork.invObj
@@ -227,8 +222,8 @@ function NE:getLocals(GUITable, MFPlayer)
 		tryTranslate(Util.getLocItemName(entry.name))
 	end
 	-- Get Fluid Local --
-	for name, _ in pairs(MFPlayer.ent.get_main_inventory().get_contents()) do
-		tryTranslate(Util.getLocItemName(name))
+	for _, entry in pairs(IS.inventoryEntries(MFPlayer.ent.get_main_inventory())) do
+		tryTranslate(Util.getLocItemName(entry.name))
 	end
 	-- Get Deep Storages Items Local --
 	for _, deepStorage in pairs(self.dataNetwork.DSRTable) do
@@ -244,120 +239,7 @@ function NE:getLocals(GUITable, MFPlayer)
 	end
 end
 
--- Create the Data Network Inventory --
-function NE:createDNInventory(GUITable, inventoryScrollPane, searchText)
-
-	-- Get the Mobile Factory --
-	local MF = self.MF
-
-	-- Create the Table --
-	local tableList = GAPI.addTable(GUITable, "", inventoryScrollPane, 8)
-
-	-- Look for all Deep Tanks --
-	for _, DT in pairs(MF.dataNetwork.DTKTable) do
-
-		-- Check the Deep Tank. Fall back to the filter when the fluid was fully
-		-- drained (inventoryFluid is cleared at 0 by DTK:getFluid) so a Deep Tank
-		-- with a filter stays visible at 0 instead of popping in/out of the list.
-		local fluidName = (DT.ent ~= nil and DT.ent.valid) and (DT.inventoryFluid or DT.filter) or nil
-		if fluidName == nil then goto continue end
-		local count = DT.inventoryCount or 0
-
-		-- Check the Search Text --
-		if GUITable.vars.tmpLocal ~= nil and Util.getLocFluidName(fluidName)[1] ~= nil then
-			local locName = GUITable.vars.tmpLocal[Util.getLocFluidName(fluidName)[1]]
-			if searchText ~= nil and searchText ~= "" and locName ~= nil and string.match(string.lower(locName), string.lower(searchText)) == nil then goto continue end
-		end
-
-		-- Create the Button --
-		local buttonText = {"", "[color=purple]", Util.getLocFluidName(fluidName), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
-		local button = GAPI.addButton(GUITable, "N.E.DTK," .. DT.ent.unit_number, tableList, "fluid/" .. fluidName, "fluid/" .. fluidName, buttonText, 37, false, true, count, "MF_Button_Purple")
-
-		::continue::
-
-	end
-
-	-- Look for all Deep Storages --
-	for _, DSR in pairs(MF.dataNetwork.DSRTable) do
-		-- Check the Deep Storage. Fall back to the filter when the item was fully
-		-- drained (inventoryItem is cleared at 0 by DSR:getItem) so a Deep Storage
-		-- with a filter stays visible at 0 instead of popping in/out of the list.
-		local itemName = (DSR.ent ~= nil and DSR.ent.valid) and (DSR.inventoryItem or DSR.filter) or nil
-		if itemName == nil then goto continue end
-		local count = DSR.inventoryCount or 0
-
-		-- Check the Search Text --
-		if GUITable.vars.tmpLocal ~= nil and Util.getLocItemName(itemName)[1] ~= nil then
-			local locName = GUITable.vars.tmpLocal[Util.getLocItemName(itemName)[1]]
-			if searchText ~= nil and searchText ~= "" and locName ~= nil and string.match(string.lower(locName), string.lower(searchText)) == nil then goto continue end
-		end
-
-		-- Create one Button per stored quality (an empty filtered storage shows one button at 0) --
-		local entries = DSR:contentList()
-		if #entries == 0 then entries = {{quality=IS.defaultQuality, count=0}} end
-		for _, entry in pairs(entries) do
-			local buttonText = {"", IS.richText(itemName, entry.quality), " [color=green]", Util.getLocItemName(itemName), "[/color]\n[color=yellow]", Util.toRNumber(entry.count), "[/color]"}
-			GAPI.addButton(GUITable, "N.E.DSR" .. DSR.ent.unit_number .. "_" .. entry.quality, tableList, "item/" .. itemName, "item/" .. itemName, buttonText, 37, false, true, entry.count, "shortcut_bar_button_green", {ID=DSR.ent.unit_number, quality=entry.quality})
-		end
-
-		::continue::
-	end
-
-	-- Look for all Data Network Inventory Items --
-	for _, entry in pairs(MF.II:contents()) do
-		local name, quality, count = entry.name, entry.quality, entry.count
-
-		-- Check the Item --
-		if count == nil or count == 0 then goto continue end
-
-		-- Check the Search Text --
-		if GUITable.vars.tmpLocal ~= nil and Util.getLocItemName(name)[1] ~= nil then
-			local locName = GUITable.vars.tmpLocal[Util.getLocItemName(name)[1]]
-			if searchText ~= nil and searchText ~= "" and locName ~= nil and string.match(string.lower(locName), string.lower(searchText)) == nil then goto continue end
-		end
-
-		-- Create the Button --
-		local buttonText = {"", IS.richText(name, quality), " [color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
-		local button = GAPI.addButton(GUITable, "N.E.Inv" .. name .. "|" .. quality, tableList, "item/" .. name, "item/" .. name, buttonText, 37, false, true, count, "shortcut_bar_button_blue", {ID=self.entID, name=name, quality=quality})
-		
-		::continue::
-
-	end
-
-end
-
--- Create the Player Inventory --
-function NE:createPlayerInventory(GUITable, MFPlayer, inventoryScrollPane, searchText)
-
-	-- Create the Table --
-	local tableList = GAPI.addTable(GUITable, "", inventoryScrollPane, 8)
-
-	-- Look for all Player Inventory Items --
-	for _, entry in pairs(IS.inventoryEntries(MFPlayer.ent.get_main_inventory())) do
-		local name, quality, count = entry.name, entry.quality, entry.count
-
-		-- Check the Item --
-		if count == nil or count == 0 then goto continue end
-
-		-- Stop if this is an Item with Tags--
-		-- F2: prototype type "item-with-tags" no longer exists; check always false, guard removed
-		-- if prototypes.item[name].type == "item-with-tags" then goto continue end
-
-		-- Check the Search Text --
-		if GUITable.vars.tmpLocal ~= nil and Util.getLocItemName(name)[1] ~= nil then
-			local locName = GUITable.vars.tmpLocal[Util.getLocItemName(name)[1]]
-			if searchText ~= nil and searchText ~= "" and locName ~= nil and string.match(string.lower(locName), string.lower(searchText)) == nil then goto continue end
-		end
-
-		-- Create the Button --
-		local buttonText = {"", IS.richText(name, quality), " [color=blue]", Util.getLocItemName(name), "[/color]\n[color=yellow]", Util.toRNumber(count), "[/color]"}
-		GAPI.addButton(GUITable, "N.E.PInv" .. name .. "|" .. quality, tableList, "item/" .. name, "item/" .. name, buttonText, 37, false, true, count, "shortcut_bar_button_blue", {ID=self.entID, name=name, quality=quality})
-		
-		::continue::
-
-	end
-
-end
+-- (Item lists: scripts/objects/explorer-list.lua) --
 
 -- Set Active --
 function NE:setActive(set)
@@ -473,6 +355,8 @@ end
 
 -- Called if the Player interacted with the GUI --
 function NE.interaction(event, playerIndex)
+	-- Fold a group, by type or by storage --
+	if NE.listInteraction(event, getMFPlayer(playerIndex)) then return end
 	-- If this is the Search Text Field (Used to Update all GUIs)  --
 	if string.match(event.element.name, "N.E.SearchTextField") then
 		return
