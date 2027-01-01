@@ -18,6 +18,8 @@ MODEST puts a whole factory **inside a vehicle**. You drive it around, walk into
 
 ## Read in this order
 
+Not installed yet? [Installation from GitHub](00-installation.md): download the zip or clone it, update it, change it.
+
 1. [Getting started](01-getting-started.md): the first hours, from the first ore to the first network
 2. [Levels](02-levels.md): the rooms inside, the vehicle, deployment, jumping, the Dimensional Anchor
 3. [Energy and Quatron](03-quatron.md): what Quatron is and how to make it

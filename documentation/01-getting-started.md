@@ -1,6 +1,6 @@
 # Getting started
 
-[Overview](README.md) | next: [Levels](02-levels.md)
+[Overview](README.md) | previous: [Installation](00-installation.md) | next: [Levels](02-levels.md)
 
 ## What you have at the beginning
 
