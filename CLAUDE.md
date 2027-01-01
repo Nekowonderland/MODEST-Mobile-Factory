@@ -14,7 +14,7 @@ There is no build step. Link or copy this folder into the mod directory of Facto
 - Syntax check: `lua -e "assert(loadfile('scripts/...'))"`
 - Offline test of the cable network, Data Network and storages: `lua Tests/test_network.lua`
 
-Player-facing changes go into `changelog.txt` (strict format of Factorio).
+Player-facing changes go into `changelog.txt` (strict format of Factorio). Files that players don't need (documentation, tests, `.github/`) are kept out of the zip with `export-ignore` in `.gitattributes`. `README.md` has a section "Use of AI", keep it true when graphics or texts are added.
 
 ---
 
@@ -31,6 +31,7 @@ Player-facing changes go into `changelog.txt` (strict format of Factorio).
 | `utils/` | constants, shared functions, placing and removing, surfaces |
 | `Tests/` | offline test |
 | `documentation/` | English documentation for players; `buildings.md`, `08-settings.md` and `images/` are generated, never edit them by hand. Update the other pages when something changes for players |
+| `.github/` | issue templates (bug report, idea) |
 
 **Name:** the internal name is `MODEST_Factory` (paths `__MODEST_Factory__/...`). Factorio stores `storage` under this name, so changing it makes existing saves lose all data of the mod. The original `Mobile_Factory` is incompatible because both define the same prototypes.
 
