@@ -415,10 +415,14 @@ end
 
 -- Undo placed tiles: old tiles back, placed items back, mined old tiles out of the inventory again --
 local function undoPlacedTiles(event, surface)
+	-- event.inventory of a robot is only a copy that is thrown away: back into its cargo, it carries it home --
 	local inv = event.inventory
-	if (inv == nil or inv.valid == false) and event.player_index ~= nil then
-		inv = game.get_player(event.player_index).get_main_inventory()
+	if event.player_index ~= nil then
+		inv = game.get_player(event.player_index).get_main_inventory() or inv
+	elseif event.robot ~= nil and event.robot.valid then
+		inv = event.robot.get_inventory(defines.inventory.robot_cargo) or inv
 	end
+	if inv ~= nil and inv.valid == false then inv = nil end
 	local itemName = event.item and event.item.name
 	local placed, minedBack = 0, {}
 	for _, tile in pairs(event.tiles) do
@@ -435,7 +439,7 @@ local function undoPlacedTiles(event, surface)
 	for name, count in pairs(minedBack) do inv.remove{name=name, count=count} end
 	if itemName ~= nil and placed > 0 then
 		local inserted = inv.insert{name=itemName, count=placed, quality=event.quality and event.quality.name}
-		if inserted < placed then surface.spill_item_stack{position=event.tiles[1].position, stack={name=itemName, count=placed - inserted}} end
+		if inserted < placed then surface.spill_item_stack{position=event.tiles[1].position, stack={name=itemName, count=placed - inserted, quality=event.quality and event.quality.name}} end
 	end
 end
 
@@ -454,13 +458,11 @@ function tilesWasPlaced(event)
 	local noTiles = MFFloor == _mfControlSurfaceName or MFFloor == _mfGunDeckSurfaceName
 	local noTilesMsg = MFFloor == _mfGunDeckSurfaceName and "gui-description.GunDeckNoTiles" or "gui-description.CCNotPlaceable"
 	if event.tiles ~= nil and noTiles then
-		-- Remove the Tiles --
-		for _, tile in pairs(event.tiles) do
-			Util.createTilesAtPosition(tile.position, 1, surface, tile.old_tile.name, true)
-		end
+		-- Remove the Tiles, the items go back --
+		undoPlacedTiles(event, surface)
 		-- Try to send a message to the Player --
-		if MFPlayer ~= nil and event.stack ~= nil and event.stack.valid_for_read == true then
-			MFPlayer.ent.print({"", {"item-name." .. event.stack.name }, " ", {noTilesMsg}})
+		if MFPlayer ~= nil and event.item ~= nil then
+			MFPlayer.ent.print({"", event.item.localised_name, " ", {noTilesMsg}})
 		end
 		return
 	end

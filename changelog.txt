@@ -69,6 +69,7 @@ Date: 01/01/2027
   Bugfixes:
     - A Resource Catcher can now release its resource on planet floors too
     - Placing a refused Mobile Factory no longer deletes the item
+    - Floor tiles placed in the Control Room or on the Gun Deck are given back, with a message why they are refused
     - The equipment grid is kept when the Mobile Factory is picked up or refused
     - Fixed blueprints of a Data Assembler with a running furnace, missing machines and modules are filled in later
     - Changing a recipe or removing a machine of a Data Assembler returns the ingredients inside

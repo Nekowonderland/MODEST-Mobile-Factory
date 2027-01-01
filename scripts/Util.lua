@@ -173,7 +173,6 @@ function Util.createTilesAtPosition(position, radius, surface, tileName, force)
 			tilesFind = surface.find_tiles_filtered{area={{posX, posY},{posX+1, posY+1}}}
 			local replace = true
 			for k, tile in pairs(tilesFind) do
-				-- this check can somehow destroy Equalizer and kill player. See knownbugs.txt[1]
 				-- F2: condition updated to match new default tile name
 				-- if tileName == "tutorial-grid" and tile.name ~= "VoidTile" then
 				if tileName == "lab-dark-1" and tile.name ~= "VoidTile" then
