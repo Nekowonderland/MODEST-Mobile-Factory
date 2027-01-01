@@ -36,7 +36,7 @@ for planetName, planet in pairs(data.raw["planet"] or {}) do
 		tI.name = name
 		tI.icon = nil
 		tI.icon_size = nil
-		tI.icons = {{icon = "__Mobile_Factory__/graphics/icons/DimensionalTileI.png", icon_size = 128, tint = tint}}
+		tI.icons = {{icon = "__MODEST_Factory__/graphics/icons/DimensionalTileI.png", icon_size = 128, tint = tint}}
 		tI.order = "c-" .. planetName
 		tI.place_as_tile = {result = name, condition_size = 1, condition = {layers = {water_tile = true}}}
 		tI.localised_name = {"item-name.DimensionalTilePlanet", planetLocName}

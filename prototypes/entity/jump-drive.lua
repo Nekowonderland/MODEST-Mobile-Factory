@@ -4,7 +4,7 @@
 local jdE = {}
 jdE.type = "accumulator"
 jdE.name = "JumpDrive"
-jdE.icon = "__Mobile_Factory__/graphics/entity/JumpDriveI.png"
+jdE.icon = "__MODEST_Factory__/graphics/entity/JumpDriveI.png"
 jdE.order = "JumpDrive"
 jdE.icon_size = 128
 -- jdE.flags = {"placeable-neutral", "player-creation"}
@@ -40,7 +40,7 @@ jdE.chargable_graphics =
         layers =
         {
           {
-            filename = "__Mobile_Factory__/graphics/entity/JumpDriveG.png",
+            filename = "__MODEST_Factory__/graphics/entity/JumpDriveG.png",
             priority = "high",
             width = 600,
             height = 600,
@@ -48,14 +48,14 @@ jdE.chargable_graphics =
             draw_as_glow = true
           },
           {
-            filename = "__Mobile_Factory__/graphics/entity/JumpDriveE.png",
+            filename = "__MODEST_Factory__/graphics/entity/JumpDriveE.png",
             priority = "high",
             width = 600,
             height = 600,
             scale = 1/2.25
           },
           {
-            filename = "__Mobile_Factory__/graphics/entity/JumpDriveS.png",
+            filename = "__MODEST_Factory__/graphics/entity/JumpDriveS.png",
             priority = "high",
             width = 600,
             height = 600,
@@ -71,7 +71,7 @@ data:extend{jdE}
 local jdT = {}
 jdT.name = "JumpDrive"
 jdT.type = "technology"
-jdT.icon = "__Mobile_Factory__/graphics/entity/JumpDriveI.png"
+jdT.icon = "__MODEST_Factory__/graphics/entity/JumpDriveI.png"
 jdT.icon_size = 128
 jdT.unit = {
 	count=10,

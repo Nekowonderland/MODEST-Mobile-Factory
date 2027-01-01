@@ -5,7 +5,7 @@
 local ancT = {}
 ancT.name         = "MFDimensionalAnchor"
 ancT.type         = "technology"
-ancT.icon         = "__Mobile_Factory__/graphics/network/anchor-icon.png"
+ancT.icon         = "__MODEST_Factory__/graphics/network/anchor-icon.png"
 ancT.icon_size    = 64
 ancT.unit = {
     count = 150,

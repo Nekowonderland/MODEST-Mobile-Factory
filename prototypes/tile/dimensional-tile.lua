@@ -9,7 +9,7 @@ dtE.minable = {
 }
 dtE.variants.material_background =
 {
-    picture = "__Mobile_Factory__/graphics/entity/DimensionalTileE.png",
+    picture = "__MODEST_Factory__/graphics/entity/DimensionalTileE.png",
     count = 8,
     scale = 0.5
 }
@@ -19,7 +19,7 @@ data:extend{dtE}
 local dtI = {}
 dtI.type = "item"
 dtI.name = "DimensionalTile"
-dtI.icon = "__Mobile_Factory__/graphics/icons/DimensionalTileI.png"
+dtI.icon = "__MODEST_Factory__/graphics/icons/DimensionalTileI.png"
 dtI.icon_size = 128
 dtI.subgroup = "Tiles"
 dtI.order = "c"

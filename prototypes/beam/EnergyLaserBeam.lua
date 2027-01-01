@@ -12,7 +12,7 @@ iddleBeam.action_triggered_automatically = false
 iddleBeam.action = nil
 local iddleBeamAnim =
 {
-    filename = "__Mobile_Factory__/graphics/beams/IddleBeam.png",
+    filename = "__MODEST_Factory__/graphics/beams/IddleBeam.png",
     flags = beam_non_light_flags,
     line_length = 2,
     width = 30,
@@ -24,7 +24,7 @@ local iddleBeamAnim =
 }
 local iddleBeamLight =
 {
-    filename = "__Mobile_Factory__/graphics/beams/IddleBeamLight.png",
+    filename = "__MODEST_Factory__/graphics/beams/IddleBeamLight.png",
     draw_as_light = true,
     flags = {"light"},
     line_length = 2,
@@ -60,7 +60,7 @@ mk1ConnectedBeam.action_triggered_automatically = false
 mk1ConnectedBeam.action = nil
 local mk1ConnAnim =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1ConnectedBeam.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1ConnectedBeam.png",
     flags = beam_non_light_flags,
     line_length = 2,
     width = 90,
@@ -72,7 +72,7 @@ local mk1ConnAnim =
 }
 local mk1ConnLight =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1ConnectedBeamLight.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1ConnectedBeamLight.png",
     draw_as_light = true,
     flags = {"light"},
     line_length = 2,
@@ -105,7 +105,7 @@ mk1SendBeam.action_triggered_automatically = false
 mk1SendBeam.action = nil
 local mk1SendAnim =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1SendBeam.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1SendBeam.png",
     flags = beam_non_light_flags,
     line_length = 4,
     width = 90,
@@ -117,7 +117,7 @@ local mk1SendAnim =
 }
 local mk1SendLight =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1SendBeamLight.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1SendBeamLight.png",
     draw_as_light = true,
     flags = {"light"},
     line_length = 4,
@@ -153,7 +153,7 @@ mk1QuatronConnectedBeam.action_triggered_automatically = false
 mk1QuatronConnectedBeam.action = nil
 local mk1QConnAnim =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1QuatronConnectedBeam.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1QuatronConnectedBeam.png",
     flags = beam_non_light_flags,
     line_length = 2,
     width = 90,
@@ -165,7 +165,7 @@ local mk1QConnAnim =
 }
 local mk1QConnLight =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1ConnectedBeamLight.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1ConnectedBeamLight.png",
     draw_as_light = true,
     flags = {"light"},
     line_length = 2,
@@ -198,7 +198,7 @@ mk1QuatronSendBeam.action_triggered_automatically = false
 mk1QuatronSendBeam.action = nil
 local mk1QSendAnim =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1QuatronSendBeam.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1QuatronSendBeam.png",
     flags = beam_non_light_flags,
     line_length = 4,
     width = 90,
@@ -210,7 +210,7 @@ local mk1QSendAnim =
 }
 local mk1QSendLight =
 {
-    filename = "__Mobile_Factory__/graphics/beams/MK1SendBeamLight.png",
+    filename = "__MODEST_Factory__/graphics/beams/MK1SendBeamLight.png",
     draw_as_light = true,
     flags = {"light"},
     line_length = 4,

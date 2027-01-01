@@ -10,7 +10,7 @@ data:extend{vtT}
 local vtI = {}
 vtI.type = "item"
 vtI.name = "VoidTile"
-vtI.icon = "__Mobile_Factory__/graphics/icons/VoidTileI.png"
+vtI.icon = "__MODEST_Factory__/graphics/icons/VoidTileI.png"
 vtI.icon_size = 128
 vtI.subgroup = "Tiles"
 vtI.order = "b"
@@ -42,7 +42,7 @@ data:extend{vtR}
 local vtT = {}
 vtT.name = "VoidTile"
 vtT.type = "technology"
-vtT.icon = "__Mobile_Factory__/graphics/icons/VoidTileI.png"
+vtT.icon = "__MODEST_Factory__/graphics/icons/VoidTileI.png"
 vtT.icon_size = 128
 vtT.unit = {
 	count=500,

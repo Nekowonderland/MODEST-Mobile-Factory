@@ -1,10 +1,10 @@
 {
-	"name": "Mobile_Factory",
+	"name": "MODEST_Factory",
 	"version": "0.12.1",
-	"title": "Mobile Factory",
-	"author": "Mugiwaxar",
-	"dependencies": ["base >= 2.1", "(?) space-age", "(?) bobwarfare", "(?) HeroTurretRedux", "(?) LR_Turret_2", "(?) LR_Turret_Redux", "(?) Repair_Turret", "(?) scattergun_turret", "(?) ShockTurret3", "(?) turret-activation-delay", "(?) Turret_Range_Buff_Updated", "(?) turret-range-research", "(?) vtk-cannon-turret", "(?) angelsexploration", "(?) Krastorio2"],
-	"description": "A mod with many features where you can make a Mobile Factory, build you base inside and travel around the world. The mod contain a way to transfer items via the Circuit Network, some nice way to mine Ore or extract Fluid, many new chemical elements, Data Storage of Items, and many more ... (includes the former MF_Base and Mobile_Factory_Graphics mods)",
+	"title": "MODEST - Mobile Factory",
+	"author": "Stefan Heimes, Mugiwaxar",
+	"dependencies": ["base >= 2.1", "! Mobile_Factory", "(?) space-age", "(?) bobwarfare", "(?) HeroTurretRedux", "(?) LR_Turret_2", "(?) LR_Turret_Redux", "(?) Repair_Turret", "(?) scattergun_turret", "(?) ShockTurret3", "(?) turret-activation-delay", "(?) Turret_Range_Buff_Updated", "(?) turret-range-research", "(?) vtk-cannon-turret", "(?) angelsexploration", "(?) Krastorio2"],
+	"description": "A modest little Factorio 2 mod that breaks the whole game: a drivable factory with endless storage, dimensional rooms and teleportation. Based on Mobile Factory by Mugiwaxar.",
 	"factorio_version": "2.1",
 	"homepage":"https://mobile-factory.fandom.com/wiki/Mobile_Factory_Wiki"
 }

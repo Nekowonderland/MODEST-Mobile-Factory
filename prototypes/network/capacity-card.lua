@@ -2,7 +2,7 @@
 -- Inserted into a Data Storage (through its GUI): more room in the Internal Inventory, for Quatron.
 -- Number of cards, items and Quatron per card are map settings (MF-capacity-*).
 
-local icons = {{icon="__Mobile_Factory__/graphics/matter-serialization/DataStorageI.png", icon_size=64, tint={0.55, 1, 0.55}}}
+local icons = {{icon="__MODEST_Factory__/graphics/matter-serialization/DataStorageI.png", icon_size=64, tint={0.55, 1, 0.55}}}
 
 data:extend{
 	{

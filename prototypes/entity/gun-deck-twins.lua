@@ -141,7 +141,7 @@ for _, turretType in pairs({"ammo-turret", "electric-turret", "fluid-turret"}) d
 	end
 	if #newTwins > 0 then data:extend(newTwins) end
 end
-data:extend{{type="mod-data", name="MFGunDeck", data_type="Mobile_Factory.gun-deck", data=infos}}
+data:extend{{type="mod-data", name="MFGunDeck", data_type="MODEST_Factory.gun-deck", data=infos}}
 
 -- Dies in place of a real enemy, so mods that reward kills (HeroTurretRedux) see the turret on the Gun Deck --
 data:extend{{

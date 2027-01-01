@@ -2,7 +2,7 @@
 local clT = {}
 clT.name = "TechConstructionLaser"
 clT.type = "technology"
-clT.icon = "__Mobile_Factory__/graphics/icons/BuildLaserE.png"
+clT.icon = "__MODEST_Factory__/graphics/icons/BuildLaserE.png"
 clT.icon_size = 256
 clT.unit = {
 	count=10,

@@ -104,7 +104,7 @@ data:extend{dlR}
 local dlT = {}
 dlT.name = "DimensionalLiquefaction"
 dlT.type = "technology"
-dlT.icon = "__Mobile_Factory__/graphics/resources/DimensionalFluidI.png"
+dlT.icon = "__MODEST_Factory__/graphics/resources/DimensionalFluidI.png"
 dlT.icon_size = 64
 dlT.unit = {
 	count=300,

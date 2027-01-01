@@ -165,7 +165,7 @@ function onInit()
 	end
 
 	-- Remove Existing Render Objects --
-	rendering.clear("Mobile_Factory")
+	rendering.clear("MODEST_Factory")
 
 	-- Cable Network: register every cable and node again (render objects were just cleared) --
 	CN.init()

@@ -3,6 +3,7 @@ Version: 0.12.1
 Date: 01/01/2027
   Major Features:
     - Ported to Factorio 2.1
+    - New name: MODEST - Mobile Factory (internal name MODEST_Factory), a continuation of Mobile Factory by Mugiwaxar. Both can not be used together
     - MF_Base and Mobile_Factory_Graphics are now part of this mod and are no longer needed
     - Cable Network: the Data Network is now reached through network cables with channels and bandwidth instead of the radius of the Network Access Point
     - Every level of the Mobile Factory has a Mobile Factory Terminal: it connects power, circuit network and Data Network of all levels and is used to travel between them

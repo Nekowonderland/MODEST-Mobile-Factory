@@ -4,7 +4,7 @@
 
 local config = _mfNetworkConfig.line
 local tint = {r=1, g=0.72, b=0.38}
-local icons = {{icon="__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png", icon_size=128, tint=tint}}
+local icons = {{icon="__MODEST_Factory__/graphics/matter-serialization/DataAssemblerI.png", icon_size=128, tint=tint}}
 
 -- Entity --
 local plE = table.deepcopy(data.raw.container["DataAssembler"])

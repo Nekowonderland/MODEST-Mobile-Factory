@@ -4,7 +4,7 @@
 local cE = {}
 cE.type = "assembling-machine"
 cE.name = "Crystallizer"
-cE.icon = "__Mobile_Factory__/graphics/items/Crystallizer.png"
+cE.icon = "__MODEST_Factory__/graphics/items/Crystallizer.png"
 cE.icon_size = 32
 cE.flags = {"placeable-neutral", "placeable-player", "player-creation"}
 cE.minable = {mining_time = 0.2, result = "Crystallizer"}
@@ -44,7 +44,7 @@ cE.graphics_set =
         layers =
         {
           {
-              filename = "__Mobile_Factory__/graphics/entities/Crystallizer.png",
+              filename = "__MODEST_Factory__/graphics/entities/Crystallizer.png",
               priority = "high",
               width = 214,
               height = 218,
@@ -104,7 +104,7 @@ data:extend{cE}
 local cI = {}
 cI.type = "item"
 cI.name = "Crystallizer"
-cI.icon = "__Mobile_Factory__/graphics/items/Crystallizer.png"
+cI.icon = "__MODEST_Factory__/graphics/items/Crystallizer.png"
 cI.icon_size = 32
 cI.place_result = "Crystallizer"
 cI.subgroup = "MFStructure"

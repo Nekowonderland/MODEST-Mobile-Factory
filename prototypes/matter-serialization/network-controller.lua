@@ -4,7 +4,7 @@
 local ncE = {}
 ncE.type = "assembling-machine"
 ncE.name = "NetworkController"
-ncE.icon = "__Mobile_Factory__/graphics/matter-serialization/NetworkControllerI.png"
+ncE.icon = "__MODEST_Factory__/graphics/matter-serialization/NetworkControllerI.png"
 ncE.icon_size = 128
 ncE.order = "zzz"
 ncE.flags = {"placeable-neutral", "placeable-player", "player-creation"}
@@ -29,7 +29,7 @@ ncE.graphics_set =
         layers =
         {
             {
-                filename = "__Mobile_Factory__/graphics/matter-serialization/NetworkControllerE.png",
+                filename = "__MODEST_Factory__/graphics/matter-serialization/NetworkControllerE.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -63,7 +63,7 @@ ncAn =  {}
 ncAn.name = "NetworkControllerAn"
 ncAn.type = "animation"
 ncAn.frame_count = 120
-ncAn.filename = "__Mobile_Factory__/graphics/matter-serialization/NetworkControllerE.png"
+ncAn.filename = "__MODEST_Factory__/graphics/matter-serialization/NetworkControllerE.png"
 ncAn.width = 600
 ncAn.height = 600
 ncAn.line_length = 12

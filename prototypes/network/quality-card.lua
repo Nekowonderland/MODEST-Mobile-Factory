@@ -9,7 +9,7 @@ for _, quality in pairs(data.raw.quality or {}) do
 	if quality.hidden ~= true then qualities = qualities + 1 end
 end
 local noQuality = qualities <= 1
-local icons = {{icon="__Mobile_Factory__/graphics/icons/DeepStorageI.png", icon_size=256, tint={1, 0.85, 0.35}}}
+local icons = {{icon="__MODEST_Factory__/graphics/icons/DeepStorageI.png", icon_size=256, tint={1, 0.85, 0.35}}}
 
 data:extend{
 	{

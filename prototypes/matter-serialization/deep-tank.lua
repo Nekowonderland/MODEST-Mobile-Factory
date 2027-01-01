@@ -4,7 +4,7 @@
 dtE = {}
 dtE.type = "container"
 dtE.name = "DeepTank"
-dtE.icon = "__Mobile_Factory__/graphics/matter-serialization/DeepTankI.png"
+dtE.icon = "__MODEST_Factory__/graphics/matter-serialization/DeepTankI.png"
 dtE.icon_size = 128
 dtE.flags = {"placeable-neutral", "player-creation"}
 dtE.minable = {mining_time = 0.8, result = "DeepTank"}
@@ -24,7 +24,7 @@ dtE.picture =
 	  layers =
 	  {
 		{
-			filename = "__Mobile_Factory__/graphics/matter-serialization/DeepTankE.png",
+			filename = "__MODEST_Factory__/graphics/matter-serialization/DeepTankE.png",
 			priority = "low",
 			width = 600,
 			height = 600,
@@ -32,7 +32,7 @@ dtE.picture =
 			scale = 1/5
 		},
 		{
-			filename = "__Mobile_Factory__/graphics/matter-serialization/DeepTankS.png",
+			filename = "__MODEST_Factory__/graphics/matter-serialization/DeepTankS.png",
 			priority = "very-low",
 			width = 600,
 			height = 600,
@@ -51,7 +51,7 @@ data:extend{dtE}
 local dtI = {}
 dtI.type = "item-with-tags"
 dtI.name = "DeepTank"
-dtI.icon = "__Mobile_Factory__/graphics/matter-serialization/DeepTankI.png"
+dtI.icon = "__MODEST_Factory__/graphics/matter-serialization/DeepTankI.png"
 dtI.icon_size = 128
 dtI.place_result = "DeepTank"
 dtI.subgroup = "DataSerialization"
@@ -77,7 +77,7 @@ data:extend{dtR}
 local dtT = {}
 dtT.name = "DeepTank"
 dtT.type = "technology"
-dtT.icon = "__Mobile_Factory__/graphics/matter-serialization/DeepTankI.png"
+dtT.icon = "__MODEST_Factory__/graphics/matter-serialization/DeepTankI.png"
 dtT.icon_size = 128
 dtT.unit = {
 	count=20,

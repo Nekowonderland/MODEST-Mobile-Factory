@@ -10,7 +10,7 @@ for type, _ in pairs(feature_flags ~= nil and feature_flags.spoiling == false an
 		if (item.spoil_ticks or 0) > 0 and item.hidden ~= true then spoils = true end
 	end
 end
-local icons = {{icon="__Mobile_Factory__/graphics/icons/DeepStorageI.png", icon_size=256, tint={0.45, 0.85, 1}}}
+local icons = {{icon="__MODEST_Factory__/graphics/icons/DeepStorageI.png", icon_size=256, tint={0.45, 0.85, 1}}}
 
 data:extend{
 	{

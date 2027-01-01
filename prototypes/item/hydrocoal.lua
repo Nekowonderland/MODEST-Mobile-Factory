@@ -4,7 +4,7 @@
 local hcI = {}
 hcI.type = "item"
 hcI.name = "Hydrocoal"
-hcI.icon = "__Mobile_Factory__/graphics/icons/Hydrocoal.png"
+hcI.icon = "__MODEST_Factory__/graphics/icons/Hydrocoal.png"
 hcI.icon_size = 64
 hcI.fuel_categories = {"chemical"}
 hcI.fuel_value = "15MJ"
@@ -32,7 +32,7 @@ data:extend{hcR}
 local hcT = {}
 hcT.name = "Hydrocoal"
 hcT.type = "technology"
-hcT.icon = "__Mobile_Factory__/graphics/icons/Hydrocoal.png"
+hcT.icon = "__MODEST_Factory__/graphics/icons/Hydrocoal.png"
 hcT.icon_size = 64
 hcT.unit = {
 	count=800,

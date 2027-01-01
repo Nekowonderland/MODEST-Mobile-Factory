@@ -4,7 +4,7 @@
 -- Numbers: _mfNetworkConfig.catcher / .extractor. Graphics: Debug/graphics/make_catcher_graphics.py
 -- and convert_extractor_layers.py.
 
-local path = "__Mobile_Factory__/graphics/network/"
+local path = "__MODEST_Factory__/graphics/network/"
 
 local function light(name, file, width, height, shift)
 	data:extend{{

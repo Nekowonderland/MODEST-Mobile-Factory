@@ -15,7 +15,7 @@ end
 -- Every sheet holds 16 frames of 64x64, frame = neighbour mask (1 = north, 2 = east, 4 = south, 8 = west) --
 -- connection cable: one strand; bundle (not thin): three strands next to each other (left, right, middle) --
 -- glow (crystal tiers): glowing center line in the tier color; colored cables: center line in the cable color --
-local netPath = "__Mobile_Factory__/graphics/network/"
+local netPath = "__MODEST_Factory__/graphics/network/"
 
 local function cableStyle(tier)
 	return tier.thin == true and "thin" or "bundle"
@@ -287,7 +287,7 @@ miniE.selection_box = {{-0.5, -0.5}, {0.5, 0.5}}
 miniE.sprites = {
 	sheets = {
 		{
-			filename = "__Mobile_Factory__/graphics/matter-serialization/NetworkAccessPointE.png",
+			filename = "__MODEST_Factory__/graphics/matter-serialization/NetworkAccessPointE.png",
 			width = 400,
 			height = 400,
 			shift = {0, -0.05},
@@ -308,7 +308,7 @@ data:extend{miniE}
 data:extend{{
 	type = "item",
 	name = "MFMiniAccessPoint",
-	icon = "__Mobile_Factory__/graphics/matter-serialization/NetworkAccessPointI.png",
+	icon = "__MODEST_Factory__/graphics/matter-serialization/NetworkAccessPointI.png",
 	icon_size = 64,
 	place_result = "MFMiniAccessPoint",
 	subgroup = "DataSerialization",
@@ -337,7 +337,7 @@ addUnlock("MatterSerialization", "MFMiniAccessPoint")
 local function hubEntity(name, size, sprite_scale, tint, health)
 	local hubE = table.deepcopy(miniE)
 	hubE.name = name
-	hubE.icons = {{icon="__Mobile_Factory__/graphics/matter-serialization/NetworkAccessPointI.png", icon_size=64, tint=tint}}
+	hubE.icons = {{icon="__MODEST_Factory__/graphics/matter-serialization/NetworkAccessPointI.png", icon_size=64, tint=tint}}
 	hubE.icon = nil
 	hubE.minable = {mining_time = 0.3, result = name}
 	hubE.max_health = health
@@ -387,7 +387,7 @@ end
 data:extend{{
 	type = "container",
 	name = "MFNetworkStorage",
-	icon = "__Mobile_Factory__/graphics/matter-serialization/DataStorageI.png",
+	icon = "__MODEST_Factory__/graphics/matter-serialization/DataStorageI.png",
 	icon_size = 64,
 	flags = {"placeable-neutral", "player-creation"},
 	minable = {mining_time = 0.3, result = "MFNetworkStorage"},
@@ -401,7 +401,7 @@ data:extend{{
 	picture = {
 		layers = {
 			{
-				filename = "__Mobile_Factory__/graphics/matter-serialization/DataStorageE.png",
+				filename = "__MODEST_Factory__/graphics/matter-serialization/DataStorageE.png",
 				priority = "extra-high",
 				width = 400,
 				height = 400,
@@ -414,7 +414,7 @@ data:extend{{
 data:extend{{
 	type = "item-with-tags",
 	name = "MFNetworkStorage",
-	icon = "__Mobile_Factory__/graphics/matter-serialization/DataStorageI.png",
+	icon = "__MODEST_Factory__/graphics/matter-serialization/DataStorageI.png",
 	icon_size = 64,
 	place_result = "MFNetworkStorage",
 	subgroup = "DataSerialization",
@@ -441,7 +441,7 @@ addUnlock("MatterSerialization", "MFNetworkStorage")
 data:extend{{
 	type = "technology",
 	name = "MFNetworkUplink",
-	icon = "__Mobile_Factory__/graphics/matter-serialization/MatterSerializationI.png",
+	icon = "__MODEST_Factory__/graphics/matter-serialization/MatterSerializationI.png",
 	icon_size = 64,
 	unit = {
 		count = 20,
@@ -460,7 +460,7 @@ data:extend{{
 data:extend{{
 	type = "technology",
 	name = "MFNetworkAdvanced",
-	icon = "__Mobile_Factory__/graphics/matter-serialization/MatterSerializationI.png",
+	icon = "__MODEST_Factory__/graphics/matter-serialization/MatterSerializationI.png",
 	icon_size = 64,
 	unit = {
 		count = 30,
@@ -476,7 +476,7 @@ data:extend{{
 
 -- Pocket research lines (design document §6.5): technology name = prefix .. "-" .. level --
 -- Costs rise per level; the effects are applied by script (CN.researchLevel) --
-local msPath = "__Mobile_Factory__/graphics/matter-serialization/"
+local msPath = "__MODEST_Factory__/graphics/matter-serialization/"
 local function pocketTechnology(prefix, level, icon, count, sample, crystal, prerequisites, effectKey, effectValue)
 	data:extend{{
 		type = "technology",
@@ -545,8 +545,8 @@ data:extend{{
 	order = "m[mobile-factory]-n[network-view]",
 	action = "lua",
 	toggleable = true,
-	icon = "__Mobile_Factory__/graphics/matter-serialization/NetworkAccessPointI.png",
+	icon = "__MODEST_Factory__/graphics/matter-serialization/NetworkAccessPointI.png",
 	icon_size = 64,
-	small_icon = "__Mobile_Factory__/graphics/matter-serialization/NetworkAccessPointI.png",
+	small_icon = "__MODEST_Factory__/graphics/matter-serialization/NetworkAccessPointI.png",
 	small_icon_size = 64,
 }}

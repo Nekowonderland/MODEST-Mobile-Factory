@@ -4,7 +4,7 @@
 local CC = {}
 CC.name = "ControlCenter"
 CC.type = "technology"
-CC.icon = "__Mobile_Factory__/graphics/icons/ControlCenterT.png"
+CC.icon = "__MODEST_Factory__/graphics/icons/ControlCenterT.png"
 CC.icon_size = 256
 CC.unit = {
 	count=300,

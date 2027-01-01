@@ -4,7 +4,7 @@
 local daE = {}
 daE.type = "container"
 daE.name = "DataAssembler"
-daE.icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png"
+daE.icon = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerI.png"
 daE.icon_size = 64
 daE.flags = {"placeable-neutral", "player-creation"}
 daE.minable = {mining_time = 0.2, result = "DataAssembler"}
@@ -22,7 +22,7 @@ daE.picture =
       layers =
       {
         {
-            filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerE.png",
+            filename = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerE.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -30,7 +30,7 @@ daE.picture =
             scale = 1/6
         },
         {
-            filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerS.png",
+            filename = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerS.png",
             priority = "high",
             width = 600,
             height = 600,
@@ -53,7 +53,7 @@ data:extend{daE}
 local daI = {}
 daI.type = "item"
 daI.name = "DataAssembler"
-daI.icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png"
+daI.icon = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerI.png"
 daI.icon_size = 128
 daI.place_result = "DataAssembler"
 daI.subgroup = "DataSerialization"
@@ -80,7 +80,7 @@ data:extend{daR}
 local daT = {}
 daT.name = "DataAssembler"
 daT.type = "technology"
-daT.icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png"
+daT.icon = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerI.png"
 daT.icon_size = 128
 daT.unit = {
 	count=16,
@@ -98,7 +98,7 @@ data:extend{daT}
 local daS1 = {}
 daS1.type = "sprite"
 daS1.name = "DataAssemblerSprite1"
-daS1.filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerSprite1.png"
+daS1.filename = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerSprite1.png"
 daS1.size = 600
 daS1.shift = {0,-0.1}
 daS1.scale = 1/6
@@ -107,7 +107,7 @@ data:extend{daS1}
 local daS2 = {}
 daS2.type = "sprite"
 daS2.name = "DataAssemblerSprite2"
-daS2.filename = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerSprite2.png"
+daS2.filename = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerSprite2.png"
 daS2.size = 600
 daS2.shift = {0,-0.1}
 daS2.scale = 1/6
@@ -120,7 +120,7 @@ local function makeDaHiddenAcc()
     return {
         type = "accumulator",
         name = "DA-hidden-power-source",
-        icon = "__Mobile_Factory__/graphics/matter-serialization/DataAssemblerI.png",
+        icon = "__MODEST_Factory__/graphics/matter-serialization/DataAssemblerI.png",
         icon_size = 64,
         flags = {"not-blueprintable", "not-deconstructable"},
         max_health = 1,
@@ -147,7 +147,7 @@ local function makeDaHiddenAcc()
         discharge_light = nil,
         vehicle_impact_sound = nil,
         chargable_graphics = {picture = {layers = {{
-            filename = "__Mobile_Factory__/graphics/Alpha.png",
+            filename = "__MODEST_Factory__/graphics/Alpha.png",
             priority = "high",
             width = 132,
             height = 132,
@@ -170,7 +170,7 @@ daHiddenPole.collision_mask = {layers = {}}
 daHiddenPole.selectable_in_game = false
 daHiddenPole.minable = nil
 daHiddenPole.pictures = {
-    filename = "__Mobile_Factory__/graphics/Alpha.png",
+    filename = "__MODEST_Factory__/graphics/Alpha.png",
     priority = "high",
     width = 50,
     height = 50,

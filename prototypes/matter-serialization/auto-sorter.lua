@@ -3,7 +3,7 @@
 
 require("utils/network-config.lua")
 
-local path = "__Mobile_Factory__/graphics/matter-serialization/"
+local path = "__MODEST_Factory__/graphics/matter-serialization/"
 
 local entity = table.deepcopy(data.raw.container["MatterInteractor"])
 entity.name = "MFAutoSorter"

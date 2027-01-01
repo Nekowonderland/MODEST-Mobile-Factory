@@ -141,7 +141,7 @@ local function technology(name, icon, tint, count, sample, crystal, prerequisite
 	}}
 end
 
-local icon = "__Mobile_Factory__/graphics/matter-serialization/MatterSerializationI.png"
+local icon = "__MODEST_Factory__/graphics/matter-serialization/MatterSerializationI.png"
 -- The logistic window of the character without robots --
 technology("MFMatterLink", icon, {r=0.45, g=0.7, b=1}, 20, 150, 1, {"MatterSerialization", "modular-armor"}, {
 	{type="unlock-recipe", recipe="MFMatterLink"},

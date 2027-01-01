@@ -10,7 +10,7 @@
 
 require("utils/network-config.lua")
 local cfg = _mfNetworkConfig.terminal
-local path = "__Mobile_Factory__/graphics/network/"
+local path = "__MODEST_Factory__/graphics/network/"
 local layout = require("prototypes.entity.terminal-layout")
 local W, H = layout.width, layout.height
 -- The sprite's bottom edge sits on the bottom of the 4x2 box (y = +1) --

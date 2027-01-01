@@ -4,7 +4,7 @@
 local ec1E = {}
 ec1E.type = "accumulator"
 ec1E.name = "EnergyCubeMK1"
-ec1E.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK1I.png"
+ec1E.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK1I.png"
 ec1E.icon_size = 128
 ec1E.flags = {"placeable-neutral", "player-creation"}
 ec1E.minable = {mining_time = 0.5, result = "EnergyCubeMK1"}
@@ -37,7 +37,7 @@ ec1E.chargable_graphics = {
     layers =
     {
         {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK1G.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK1G.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -46,7 +46,7 @@ ec1E.chargable_graphics = {
           scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK1E.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK1E.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -54,7 +54,7 @@ ec1E.chargable_graphics = {
 		      scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -72,7 +72,7 @@ local ec1I = {}
 ec1I.type = "item-with-tags"
 ec1I.name = "EnergyCubeMK1"
 ec1I.place_result = "EnergyCubeMK1"
-ec1I.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK1I.png"
+ec1I.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK1I.png"
 ec1I.icon_size = 128
 ec1I.subgroup = "Energy"
 ec1I.order = "b1"
@@ -96,7 +96,7 @@ data:extend{ec1R}
 ---------------------------------- Energy Cube MK2 ----------------------------------
 local ec2E = table.deepcopy(ec1E)
 ec2E.name = "EnergyCubeMK2"
-ec2E.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK2I.png"
+ec2E.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK2I.png"
 ec2E.minable = {mining_time = 0.5, result = "EnergyCubeMK2"}
 ec2E.energy_source =
 {
@@ -112,7 +112,7 @@ ec2E.chargable_graphics = { picture = {
   layers =
   {
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK2G.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK2G.png",
         priority = "high",
         width = 600,
         height = 600,
@@ -121,7 +121,7 @@ ec2E.chargable_graphics = { picture = {
         scale = 1/7
     },
     {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK2E.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK2E.png",
         priority = "high",
         width = 600,
         height = 600,
@@ -129,7 +129,7 @@ ec2E.chargable_graphics = { picture = {
         scale = 1/7
     },
     {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
         priority = "high",
         width = 600,
         height = 600,
@@ -146,7 +146,7 @@ local ec2I = {}
 ec2I.type = "item-with-tags"
 ec2I.name = "EnergyCubeMK2"
 ec2I.place_result = "EnergyCubeMK2"
-ec2I.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK2I.png"
+ec2I.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK2I.png"
 ec2I.icon_size = 128
 ec2I.subgroup = "Energy"
 ec2I.order = "b2"
@@ -170,7 +170,7 @@ data:extend{ec2R}
 ---------------------------------- Energy Cube MK3 ----------------------------------
 local ec3E = table.deepcopy(ec2E)
 ec3E.name = "EnergyCubeMK3"
-ec3E.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3I.png"
+ec3E.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3I.png"
 ec3E.minable = {mining_time = 0.5, result = "EnergyCubeMK3"}
 ec3E.energy_source =
 {
@@ -186,7 +186,7 @@ ec3E.chargable_graphics = { picture = {
   layers =
   {
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3G.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3G.png",
         priority = "high",
         width = 600,
         height = 600,
@@ -195,7 +195,7 @@ ec3E.chargable_graphics = { picture = {
         scale = 1/7
     },
     {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3E.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3E.png",
         priority = "high",
         width = 600,
         height = 600,
@@ -203,7 +203,7 @@ ec3E.chargable_graphics = { picture = {
         scale = 1/7
     },
     {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
         priority = "high",
         width = 600,
         height = 600,
@@ -220,7 +220,7 @@ local ec3I = {}
 ec3I.type = "item-with-tags"
 ec3I.name = "EnergyCubeMK3"
 ec3I.place_result = "EnergyCubeMK3"
-ec3I.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3I.png"
+ec3I.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3I.png"
 ec3I.icon_size = 128
 ec3I.subgroup = "Energy"
 ec3I.order = "b3"
@@ -248,7 +248,7 @@ data:extend{ec3R}
 local qc1E = {}
 qc1E.type = "accumulator"
 qc1E.name = "QuatronCubeMK1"
-qc1E.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK1I.png"
+qc1E.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK1I.png"
 qc1E.icon_size = 128
 qc1E.flags = {"placeable-neutral", "player-creation"}
 qc1E.minable = {mining_time = 0.5, result = "QuatronCubeMK1"}
@@ -280,7 +280,7 @@ qc1E.chargable_graphics = { picture = {
     layers =
     {
         {
-          filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK1G.png",
+          filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK1G.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -289,7 +289,7 @@ qc1E.chargable_graphics = { picture = {
           scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK1E.png",
+          filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK1E.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -298,7 +298,7 @@ qc1E.chargable_graphics = { picture = {
 		      scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -317,7 +317,7 @@ local qc1I = {}
 qc1I.type = "item-with-tags"
 qc1I.name = "QuatronCubeMK1"
 qc1I.place_result = "QuatronCubeMK1"
-qc1I.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK1I.png"
+qc1I.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK1I.png"
 qc1I.icon_size = 128
 qc1I.subgroup = "QuatronLogistic"
 qc1I.order = "b1"
@@ -344,7 +344,7 @@ data:extend{qc1R}
 -- Entity --
 local qc2E = table.deepcopy(qc1E)
 qc2E.name = "QuatronCubeMK2"
-qc2E.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK2I.png"
+qc2E.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK2I.png"
 qc2E.minable = {mining_time = 0.5, result = "QuatronCubeMK2"}
 qc2E.energy_source =
 {
@@ -360,7 +360,7 @@ qc2E.chargable_graphics = { picture = {
     layers =
     {
         {
-          filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK2G.png",
+          filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK2G.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -369,7 +369,7 @@ qc2E.chargable_graphics = { picture = {
           scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK2E.png",
+          filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK2E.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -377,7 +377,7 @@ qc2E.chargable_graphics = { picture = {
 		      scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -395,7 +395,7 @@ local qc2I = {}
 qc2I.type = "item-with-tags"
 qc2I.name = "QuatronCubeMK2"
 qc2I.place_result = "QuatronCubeMK2"
-qc2I.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK2I.png"
+qc2I.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK2I.png"
 qc2I.icon_size = 128
 qc2I.subgroup = "QuatronLogistic"
 qc2I.order = "b2"
@@ -422,7 +422,7 @@ data:extend{qc2R}
 -- Entity --
 local qc3E = table.deepcopy(qc2E)
 qc3E.name = "QuatronCubeMK3"
-qc3E.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3I.png"
+qc3E.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3I.png"
 qc3E.minable = {mining_time = 0.5, result = "QuatronCubeMK3"}
 qc3E.energy_source =
 {
@@ -438,7 +438,7 @@ qc3E.chargable_graphics = { picture = {
     layers =
     {
         {
-          filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3G.png",
+          filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3G.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -447,7 +447,7 @@ qc3E.chargable_graphics = { picture = {
           scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3E.png",
+          filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3E.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -455,7 +455,7 @@ qc3E.chargable_graphics = { picture = {
 		      scale = 1/7
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -473,7 +473,7 @@ local qc3I = {}
 qc3I.type = "item-with-tags"
 qc3I.name = "QuatronCubeMK3"
 qc3I.place_result = "QuatronCubeMK3"
-qc3I.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3I.png"
+qc3I.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3I.png"
 qc3I.icon_size = 128
 qc3I.subgroup = "QuatronLogistic"
 qc3I.order = "b3"
@@ -500,7 +500,7 @@ data:extend{qc3R}
 -- Entity --
 local iecE = table.deepcopy(ec1E)
 iecE.name = "InternalEnergyCube"
-iecE.icon = "__Mobile_Factory__/graphics/energy/InternalEnergyCubeI.png"
+iecE.icon = "__MODEST_Factory__/graphics/energy/InternalEnergyCubeI.png"
 iecE.minable = {mining_time = 1.5, result = "InternalEnergyCube"}
 iecE.default_output_signal = {type = "virtual", name = "signal-A"}
 iecE.max_health = 1500
@@ -525,7 +525,7 @@ iecE.chargable_graphics = { picture = {
     layers =
     {
         {
-          filename = "__Mobile_Factory__/graphics/energy/InternalEnergyCubeG.png",
+          filename = "__MODEST_Factory__/graphics/energy/InternalEnergyCubeG.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -533,14 +533,14 @@ iecE.chargable_graphics = { picture = {
           scale = 1/2.25
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/InternalEnergyCubeE.png",
+          filename = "__MODEST_Factory__/graphics/energy/InternalEnergyCubeE.png",
           priority = "high",
           width = 600,
           height = 600,
           scale = 1/2.25
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -556,7 +556,7 @@ data:extend{iecE}
 local iecI = table.deepcopy(ec1I)
 iecI.name = "InternalEnergyCube"
 iecI.place_result = "InternalEnergyCube"
-iecI.icon = "__Mobile_Factory__/graphics/energy/InternalEnergyCubeI.png"
+iecI.icon = "__MODEST_Factory__/graphics/energy/InternalEnergyCubeI.png"
 iecI.order = "c"
 iecI.subgroup = "Energy"
 iecI.stack_size = 1
@@ -582,7 +582,7 @@ data:extend{iecR}
 -- Entity --
 local iqcE = table.deepcopy(iecE)
 iqcE.name = "InternalQuatronCube"
-iqcE.icon = "__Mobile_Factory__/graphics/energy/InternalQuatronCubeI.png"
+iqcE.icon = "__MODEST_Factory__/graphics/energy/InternalQuatronCubeI.png"
 iqcE.minable = {mining_time = 1.5, result = "InternalQuatronCube"}
 iqcE.default_output_signal = {type = "virtual", name = "signal-Q"}
 iqcE.energy_source =
@@ -599,7 +599,7 @@ iqcE.energy_source =
     layers =
     {
         {
-          filename = "__Mobile_Factory__/graphics/energy/InternalQuatronCubeG.png",
+          filename = "__MODEST_Factory__/graphics/energy/InternalQuatronCubeG.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -607,14 +607,14 @@ iqcE.energy_source =
           scale = 1/2.25
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/InternalQuatronCubeE.png",
+          filename = "__MODEST_Factory__/graphics/energy/InternalQuatronCubeE.png",
           priority = "high",
           width = 600,
           height = 600,
           scale = 1/2.25
       },
       {
-          filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+          filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
           priority = "high",
           width = 600,
           height = 600,
@@ -629,7 +629,7 @@ data:extend{iqcE}
 local iqcI = table.deepcopy(iecI)
 iqcI.name = "InternalQuatronCube"
 iqcI.place_result = "InternalQuatronCube"
-iqcI.icon = "__Mobile_Factory__/graphics/energy/InternalQuatronCubeI.png"
+iqcI.icon = "__MODEST_Factory__/graphics/energy/InternalQuatronCubeI.png"
 iqcI.order = "c"
 iqcI.subgroup = "QuatronLogistic"
 iqcI.stack_size = 1
@@ -658,7 +658,7 @@ data:extend{iqcR}
 
 local tecE = table.deepcopy(ec3E)
 tecE.name = "TesseractEnergyCube"
-tecE.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3I.png"
+tecE.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3I.png"
 tecE.minable = {mining_time = 0.5, result = "TesseractEnergyCube"}
 tecE.energy_source =
 {
@@ -674,15 +674,15 @@ tecE.chargable_graphics = { picture = {
   layers =
   {
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3G.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3G.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_glow = true, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3E.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3E.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_shadow = true, scale = 1/7
       }
   }
@@ -694,7 +694,7 @@ local tecI = {}
 tecI.type = "item"
 tecI.name = "TesseractEnergyCube"
 tecI.place_result = "TesseractEnergyCube"
-tecI.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3I.png"
+tecI.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3I.png"
 tecI.icon_size = 128
 tecI.subgroup = "Energy"
 tecI.order = "b4"
@@ -724,7 +724,7 @@ data:extend{tecR}
 
 local tecmE = table.deepcopy(ec3E)
 tecmE.name = "TesseractEnergyCubeMini"
-tecmE.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3I.png"
+tecmE.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3I.png"
 tecmE.minable = {mining_time = 0.5, result = "TesseractEnergyCubeMini"}
 tecmE.energy_source =
 {
@@ -740,15 +740,15 @@ tecmE.chargable_graphics = { picture = {
   layers =
   {
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3G.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3G.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_glow = true, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3E.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3E.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_shadow = true, scale = 1/7
       }
   }
@@ -760,7 +760,7 @@ local tecmI = {}
 tecmI.type = "item"
 tecmI.name = "TesseractEnergyCubeMini"
 tecmI.place_result = "TesseractEnergyCubeMini"
-tecmI.icon = "__Mobile_Factory__/graphics/energy/EnergyCubeMK3I.png"
+tecmI.icon = "__MODEST_Factory__/graphics/energy/EnergyCubeMK3I.png"
 tecmI.icon_size = 128
 tecmI.subgroup = "Energy"
 tecmI.order = "b5"
@@ -788,7 +788,7 @@ data:extend{tecmR}
 
 local tqcE = table.deepcopy(qc3E)
 tqcE.name = "TesseractQuatronCube"
-tqcE.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3I.png"
+tqcE.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3I.png"
 tqcE.minable = {mining_time = 0.5, result = "TesseractQuatronCube"}
 tqcE.energy_source =
 {
@@ -804,15 +804,15 @@ tqcE.chargable_graphics = { picture = {
   layers =
   {
       {
-        filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3G.png",
+        filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3G.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_glow = true, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3E.png",
+        filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3E.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_shadow = true, scale = 1/7
       }
   }
@@ -824,7 +824,7 @@ local tqcI = {}
 tqcI.type = "item"
 tqcI.name = "TesseractQuatronCube"
 tqcI.place_result = "TesseractQuatronCube"
-tqcI.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3I.png"
+tqcI.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3I.png"
 tqcI.icon_size = 128
 tqcI.subgroup = "QuatronLogistic"
 tqcI.order = "b4"
@@ -855,7 +855,7 @@ data:extend{tqcR}
 
 local tqcmE = table.deepcopy(qc3E)
 tqcmE.name = "TesseractQuatronCubeMini"
-tqcmE.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3I.png"
+tqcmE.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3I.png"
 tqcmE.minable = {mining_time = 0.5, result = "TesseractQuatronCubeMini"}
 tqcmE.energy_source =
 {
@@ -871,15 +871,15 @@ tqcmE.chargable_graphics = { picture = {
   layers =
   {
       {
-        filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3G.png",
+        filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3G.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_glow = true, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3E.png",
+        filename = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3E.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, scale = 1/7
       },
       {
-        filename = "__Mobile_Factory__/graphics/energy/EnergyCubeS.png",
+        filename = "__MODEST_Factory__/graphics/energy/EnergyCubeS.png",
         priority = "high", width = 600, height = 600, shift = {0,-0.3}, draw_as_shadow = true, scale = 1/7
       }
   }
@@ -891,7 +891,7 @@ local tqcmI = {}
 tqcmI.type = "item"
 tqcmI.name = "TesseractQuatronCubeMini"
 tqcmI.place_result = "TesseractQuatronCubeMini"
-tqcmI.icon = "__Mobile_Factory__/graphics/energy/QuatronCubeMK3I.png"
+tqcmI.icon = "__MODEST_Factory__/graphics/energy/QuatronCubeMK3I.png"
 tqcmI.icon_size = 128
 tqcmI.subgroup = "QuatronLogistic"
 tqcmI.order = "b5"
@@ -921,7 +921,7 @@ for i = 0, 16 do
 	local chargeS = {}
 	chargeS.type = "sprite"
 	chargeS.name = "CubeChargeSprite" .. i
-	chargeS.filename = "__Mobile_Factory__/graphics/energy/ChargeLevel.png"
+	chargeS.filename = "__MODEST_Factory__/graphics/energy/ChargeLevel.png"
   chargeS.size = 600
   chargeS.draw_as_glow = true
   chargeS.x = x

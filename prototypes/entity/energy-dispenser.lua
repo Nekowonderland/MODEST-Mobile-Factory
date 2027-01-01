@@ -4,7 +4,7 @@
 local edE = {}
 edE.type = "electric-pole"
 edE.name = "EnergyDispenser"
-edE.icon = "__Mobile_Factory__/graphics/energy/EnergyDispenserI.png"
+edE.icon = "__MODEST_Factory__/graphics/energy/EnergyDispenserI.png"
 edE.icon_size = 128
 edE.flags = {"placeable-neutral", "player-creation"}
 edE.minable = {mining_time = 1, result = "EnergyDispenser"}
@@ -32,7 +32,7 @@ edE.pictures =
     layers =
     {
         {
-            filename = "__Mobile_Factory__/graphics/energy/EnergyDispenserG.png",
+            filename = "__MODEST_Factory__/graphics/energy/EnergyDispenserG.png",
             priority = "high",
             width = 400,
             height = 1000,
@@ -42,7 +42,7 @@ edE.pictures =
             draw_as_light = true
         },
         {
-            filename = "__Mobile_Factory__/graphics/energy/EnergyDispenserE.png",
+            filename = "__MODEST_Factory__/graphics/energy/EnergyDispenserE.png",
             priority = "high",
             width = 400,
             height = 1000,
@@ -51,7 +51,7 @@ edE.pictures =
             scale = 0.33
         },
         {
-            filename = "__Mobile_Factory__/graphics/energy/EnergyDispenserS.png",
+            filename = "__MODEST_Factory__/graphics/energy/EnergyDispenserS.png",
             priority = "high",
             width = 1000,
             height = 400,
@@ -69,7 +69,7 @@ local edI = {}
 edI.type = "item"
 edI.name = "EnergyDispenser"
 edI.place_result = "EnergyDispenser"
-edI.icon = "__Mobile_Factory__/graphics/energy/EnergyDispenserI.png"
+edI.icon = "__MODEST_Factory__/graphics/energy/EnergyDispenserI.png"
 edI.icon_size = 128
 edI.subgroup = "Energy"
 edI.order = "d"
@@ -94,7 +94,7 @@ data:extend{edC}
 local edt = {}
 edt.name = "EnergyDispenser"
 edt.type = "technology"
-edt.icon = "__Mobile_Factory__/graphics/energy/EnergyDispenserI.png"
+edt.icon = "__MODEST_Factory__/graphics/energy/EnergyDispenserI.png"
 edt.icon_size = 128
 edt.unit = {
 	count=25,
@@ -112,7 +112,7 @@ data:extend{edt}
 local fedE = {}
 fedE.type = "accumulator"
 fedE.name = "EnergyDispenserAcc"
-fedE.icon = "__Mobile_Factory__/graphics/energy/EnergyDispenserI.png"
+fedE.icon = "__MODEST_Factory__/graphics/energy/EnergyDispenserI.png"
 fedE.icon_size = 128
 fedE.minable = {mining_time = 1, result = "EnergyDispenser"}
 fedE.max_health = 150
@@ -145,7 +145,7 @@ fedE.picture = {
     layers =
     {
       {
-          filename = "__Mobile_Factory__/graphics/Alpha.png",
+          filename = "__MODEST_Factory__/graphics/Alpha.png",
           priority = "high",
           width = 132,
           height = 132,

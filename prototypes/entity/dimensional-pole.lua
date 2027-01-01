@@ -182,7 +182,7 @@ local function _makePoleAcc(spec)
         discharge_light = nil,
         vehicle_impact_sound = nil,
         chargable_graphics = { picture = {layers = {{
-            filename = "__Mobile_Factory__/graphics/Alpha.png",
+            filename = "__MODEST_Factory__/graphics/Alpha.png",
             priority = "high",
             width = 132,
             height = 132,

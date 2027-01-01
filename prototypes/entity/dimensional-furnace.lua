@@ -5,7 +5,7 @@ local dfE = {}
 
 dfE.type = "furnace"
 dfE.name = "DimensionalFurnace"
-dfE.icon = "__Mobile_Factory__/graphics/items/DimensionalFurnace.png"
+dfE.icon = "__MODEST_Factory__/graphics/items/DimensionalFurnace.png"
 dfE.icon_size = 32
 dfE.flags = {"placeable-neutral", "placeable-player", "player-creation"}
 dfE.minable = {mining_time = 0.5, result = "DimensionalFurnace"}
@@ -43,7 +43,7 @@ dfE.graphics_set =
         layers =
         {
           {
-              filename = "__Mobile_Factory__/graphics/entities/DimensionalFurnace.png",
+              filename = "__MODEST_Factory__/graphics/entities/DimensionalFurnace.png",
               priority = "high",
               width = 239,
               height = 219,
@@ -113,7 +113,7 @@ data:extend{dfE}
 local dfI = {}
 dfI.type = "item"
 dfI.name = "DimensionalFurnace"
-dfI.icon = "__Mobile_Factory__/graphics/items/DimensionalFurnace.png"
+dfI.icon = "__MODEST_Factory__/graphics/items/DimensionalFurnace.png"
 dfI.icon_size = 32
 dfI.place_result = "DimensionalFurnace"
 dfI.subgroup = "MFStructure"
@@ -138,7 +138,7 @@ data:extend{dfR}
 local dfT = {}
 dfT.name = "DimensionalOreSmelting"
 dfT.type = "technology"
-dfT.icon = "__Mobile_Factory__/graphics/items/DimensionalFurnace.png"
+dfT.icon = "__MODEST_Factory__/graphics/items/DimensionalFurnace.png"
 dfT.icon_size = 32
 dfT.unit = {
 	count=150,

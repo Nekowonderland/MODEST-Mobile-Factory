@@ -35,7 +35,7 @@ fiE.pictures.picture =
     layers =
     {
         {
-        filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorE-short.png",
+        filename = "__MODEST_Factory__/graphics/matter-serialization/FluidInteractorE-short.png",
         frames = 1,
         width = 600,
         height = fiHeight,
@@ -43,7 +43,7 @@ fiE.pictures.picture =
         scale = fiScale
         },
         {
-            filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorS-short.png",
+            filename = "__MODEST_Factory__/graphics/matter-serialization/FluidInteractorS-short.png",
             frames = 1,
             width = 600,
             height = fiHeight,
@@ -60,7 +60,7 @@ data:extend{fiE}
 local fiI = {}
 fiI.type = "item"
 fiI.name = "FluidInteractor"
-fiI.icon = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorI.png"
+fiI.icon = "__MODEST_Factory__/graphics/matter-serialization/FluidInteractorI.png"
 fiI.icon_size = 128
 fiI.place_result = "FluidInteractor"
 fiI.subgroup = "DataSerialization"
@@ -86,7 +86,7 @@ data:extend{fiR}
 local fiS1 = {}
 fiS1.type = "sprite"
 fiS1.name = "FluidInteractorSprite1"
-fiS1.filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorSprite1-short.png"
+fiS1.filename = "__MODEST_Factory__/graphics/matter-serialization/FluidInteractorSprite1-short.png"
 fiS1.width = 600
 fiS1.height = fiHeight
 fiS1.scale = fiScale
@@ -96,7 +96,7 @@ data:extend{fiS1}
 local fiS2 = {}
 fiS2.type = "sprite"
 fiS2.name = "FluidInteractorSprite2"
-fiS2.filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorSprite2-short.png"
+fiS2.filename = "__MODEST_Factory__/graphics/matter-serialization/FluidInteractorSprite2-short.png"
 fiS2.width = 600
 fiS2.height = fiHeight
 fiS2.scale = fiScale
@@ -107,7 +107,7 @@ for i = 0, 9 do
 	local fiS3 = {}
 	fiS3.type = "sprite"
 	fiS3.name = "FluidInteractorSprite3" .. i+1
-	fiS3.filename = "__Mobile_Factory__/graphics/matter-serialization/FluidInteractorSprites3-short.png"
+	fiS3.filename = "__MODEST_Factory__/graphics/matter-serialization/FluidInteractorSprites3-short.png"
 	fiS3.width = 600
 	fiS3.height = fiHeight
     fiS3.x = 600 * i

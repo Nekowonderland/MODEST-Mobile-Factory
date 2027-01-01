@@ -19,14 +19,14 @@ dmORs.minable =
 }
 dmORs.collision_box = {{ -0.1, -0.1}, {0.1, 0.1}}
 dmORs.selection_box = {{ -0.5, -0.5}, {0.5, 0.5}}
-dmORs.icon = "__Mobile_Factory__/graphics/resources/DimensionalOreI.png"
+dmORs.icon = "__MODEST_Factory__/graphics/resources/DimensionalOreI.png"
 dmORs.icon_size = 256
 dmORs.stage_counts = {1500, 1200, 700, 600, 300}
 dmORs.stages =
 {
 	sheet =
 	{
-		filename = "__Mobile_Factory__/graphics/resources/DimensionalOre.png",
+		filename = "__MODEST_Factory__/graphics/resources/DimensionalOre.png",
 		priority = "extra-high",	
 		size = 128,
 		frame_count = 3,
@@ -57,7 +57,7 @@ data:extend{dmOAPC}
 local dmOI = {}
 dmOI.name = "DimensionalOre"
 dmOI.type = "item"
-dmOI.icon = "__Mobile_Factory__/graphics/items/DimensionalOre.png"
+dmOI.icon = "__MODEST_Factory__/graphics/items/DimensionalOre.png"
 dmOI.icon_size = 64
 dmOI.subgroup = "MFResources"
 dmOI.order = "a"
@@ -82,7 +82,7 @@ data:extend{dmOR}
 local dmT = {}
 dmT.name = "DimensionalOre"
 dmT.type = "technology"
-dmT.icon = "__Mobile_Factory__/graphics/technologies/DimensionalOre.png"
+dmT.icon = "__MODEST_Factory__/graphics/technologies/DimensionalOre.png"
 dmT.icon_size = 256
 dmT.unit = {
 	count=100,

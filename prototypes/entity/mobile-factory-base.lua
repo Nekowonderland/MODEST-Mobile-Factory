@@ -34,7 +34,7 @@ mf.animation =
 			stripes =
 			{
 				{
-				filename = "__Mobile_Factory__/graphics/mobile-factory/mobile-factory.png",
+				filename = "__MODEST_Factory__/graphics/mobile-factory/mobile-factory.png",
 				width_in_frames = 10,
 				height_in_frames = 8
 				}
@@ -193,7 +193,7 @@ local mfI = {}
 -- when the Mobile Factory is picked up --
 mfI.type = "item-with-entity-data"
 mfI.name = "MobileFactory"
-mfI.icon = "__Mobile_Factory__/graphics/mobile-factory/tank.png"
+mfI.icon = "__MODEST_Factory__/graphics/mobile-factory/tank.png"
 mfI.icon_size = 256
 mfI.place_result = "MobileFactory"
 mfI.subgroup = "MobileFactory"
@@ -219,7 +219,7 @@ data:extend{mfR}
 local mfT = {}
 mfT.name = "MobileFactory"
 mfT.type = "technology"
-mfT.icon = "__Mobile_Factory__/graphics/mobile-factory/tank.png"
+mfT.icon = "__MODEST_Factory__/graphics/mobile-factory/tank.png"
 mfT.icon_size = 256
 mfT.unit = {
 	count=250,

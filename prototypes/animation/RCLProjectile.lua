@@ -10,7 +10,7 @@ function createRCLProjectile(ore)
 	local iconSize = ore.icon_size
 	    or (ore.icons and ore.icons[1] and (ore.icons[1].icon_size or ore.icons[1].size))
 	    or 64
-	if not icon then icon = "__Mobile_Factory__/graphics/Alpha.png" end
+	if not icon then icon = "__MODEST_Factory__/graphics/Alpha.png" end
 	local ocOP = {}
 	ocOP.name = "RCLProjectile-" .. ore.name
 	ocOP.type = "projectile"

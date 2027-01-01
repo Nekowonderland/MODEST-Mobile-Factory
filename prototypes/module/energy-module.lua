@@ -3,7 +3,7 @@ local pMI = {}
 pMI.type = "item"
 pMI.name = "EnergyPowerModule"
 pMI.place_as_equipment_result = "EnergyPowerModule"
-pMI.icon = "__Mobile_Factory__/graphics/icons/MFEnergyPowerModule.png"
+pMI.icon = "__MODEST_Factory__/graphics/icons/MFEnergyPowerModule.png"
 pMI.icon_size = 64
 pMI.subgroup = "Modules1"
 pMI.order = "a"
@@ -15,7 +15,7 @@ local pmE = {}
 pmE.name = "EnergyPowerModule"
 pmE.type = "battery-equipment"
 pmE.categories = {"mfEquipments"}
-pmE.sprite = {filename="__Mobile_Factory__/graphics/icons/MFEnergyPowerModule.png", size=64}
+pmE.sprite = {filename="__MODEST_Factory__/graphics/icons/MFEnergyPowerModule.png", size=64}
 pmE.shape = {width=2, height=2, type="full"}
 pmE.energy_source =
 {
@@ -47,7 +47,7 @@ local eMI = {}
 eMI.type = "item"
 eMI.name = "EnergyEfficiencyModule"
 eMI.place_as_equipment_result = "EnergyEfficiencyModule"
-eMI.icon = "__Mobile_Factory__/graphics/icons/MFLaserEfficiencyModule.png"
+eMI.icon = "__MODEST_Factory__/graphics/icons/MFLaserEfficiencyModule.png"
 eMI.icon_size = 64
 eMI.subgroup = "Modules1"
 eMI.order = "b"
@@ -59,7 +59,7 @@ local emE = {}
 emE.name = "EnergyEfficiencyModule"
 emE.type = "battery-equipment"
 emE.categories = {"mfEquipments"}
-emE.sprite = {filename="__Mobile_Factory__/graphics/icons/MFLaserEfficiencyModule.png", size=64}
+emE.sprite = {filename="__MODEST_Factory__/graphics/icons/MFLaserEfficiencyModule.png", size=64}
 emE.shape = {width=2, height=2, type="full"}
 emE.energy_source =
 {
@@ -91,7 +91,7 @@ local fMI = {}
 fMI.type = "item"
 fMI.name = "EnergyFocusModule"
 fMI.place_as_equipment_result = "EnergyFocusModule"
-fMI.icon = "__Mobile_Factory__/graphics/icons/MFLaserFocusModule.png"
+fMI.icon = "__MODEST_Factory__/graphics/icons/MFLaserFocusModule.png"
 fMI.icon_size = 64
 fMI.subgroup = "Modules1"
 fMI.order = "c"
@@ -103,7 +103,7 @@ local fmE = {}
 fmE.name = "EnergyFocusModule"
 fmE.type = "battery-equipment"
 fmE.categories = {"mfEquipments"}
-fmE.sprite = {filename="__Mobile_Factory__/graphics/icons/MFLaserFocusModule.png", size=64}
+fmE.sprite = {filename="__MODEST_Factory__/graphics/icons/MFLaserFocusModule.png", size=64}
 fmE.shape = {width=2, height=2, type="full"}
 fmE.energy_source =
 {
@@ -134,7 +134,7 @@ data:extend{fMR}
 local pMT = {}
 pMT.name = "EnergyPowerModule"
 pMT.type = "technology"
-pMT.icon = "__Mobile_Factory__/graphics/icons/MFLasersModulesT.png"
+pMT.icon = "__MODEST_Factory__/graphics/icons/MFLasersModulesT.png"
 pMT.icon_size = 128
 pMT.unit = {
 	count=400,

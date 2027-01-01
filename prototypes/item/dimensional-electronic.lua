@@ -4,7 +4,7 @@
 local dwI = {}
 dwI.type = "item"
 dwI.name = "DimensionalWire"
-dwI.icon = "__Mobile_Factory__/graphics/items/DimensionalWire.png"
+dwI.icon = "__MODEST_Factory__/graphics/items/DimensionalWire.png"
 dwI.icon_size = 64
 dwI.subgroup = "MFElectronic"
 dwI.order = "a"
@@ -31,7 +31,7 @@ data:extend{dwR}
 local dcI = {}
 dcI.type = "item"
 dcI.name = "DimensionalCircuit"
-dcI.icon = "__Mobile_Factory__/graphics/items/DimensionalCircuit.png"
+dcI.icon = "__MODEST_Factory__/graphics/items/DimensionalCircuit.png"
 dcI.icon_size = 64
 dcI.subgroup = "MFElectronic"
 dcI.order = "b"
@@ -58,7 +58,7 @@ data:extend{dcR}
 local ccI = {}
 ccI.type = "item"
 ccI.name = "CrystalizedCircuit"
-ccI.icon = "__Mobile_Factory__/graphics/items/CrystalizedCircuit.png"
+ccI.icon = "__MODEST_Factory__/graphics/items/CrystalizedCircuit.png"
 ccI.icon_size = 64
 ccI.subgroup = "MFElectronic"
 ccI.order = "c"
@@ -83,7 +83,7 @@ data:extend{ccR}
 local deT = {}
 deT.type = "technology"
 deT.name = "DimensionalElectronic"
-deT.icon = "__Mobile_Factory__/graphics/technologies/DimensionalElectronic.png"
+deT.icon = "__MODEST_Factory__/graphics/technologies/DimensionalElectronic.png"
 deT.icon_size = 128
 deT.unit =
 {

@@ -5,7 +5,7 @@ dpE = table.deepcopy(data.raw["assembling-machine"]["chemical-plant"])
 -- Not the upgrade other mods give the chemical plant: it can't make the recipes of this one --
 dpE.next_upgrade = nil
 dpE.name = "DimensionalPlant"
-dpE.icon = "__Mobile_Factory__/graphics/icons/DimensionalPlant.png"
+dpE.icon = "__MODEST_Factory__/graphics/icons/DimensionalPlant.png"
 dpE.icon_size = 32
 dpE.icon_mipmaps = 1
 dpE.minable = {mining_time = 0.3, result = "DimensionalPlant"}
@@ -15,7 +15,7 @@ dpE.graphics_set = {animation = make_4way_animation_from_spritesheet({
 	layers =
 		{
 		{
-          filename = "__Mobile_Factory__/graphics/entity/DimensionalPlant.png",
+          filename = "__MODEST_Factory__/graphics/entity/DimensionalPlant.png",
           width = 220,
           height = 292,
           frame_count = 24,
@@ -41,7 +41,7 @@ data:extend{dpE}
 local dpI = {}
 dpI.type = "item"
 dpI.name = "DimensionalPlant"
-dpI.icon = "__Mobile_Factory__/graphics/icons/DimensionalPlant.png"
+dpI.icon = "__MODEST_Factory__/graphics/icons/DimensionalPlant.png"
 dpI.icon_size = 32
 dpI.place_result = "DimensionalPlant"
 dpI.subgroup = "DimensionalStuff"
@@ -67,7 +67,7 @@ data:extend{dpR}
 local dpT = {}
 dpT.name = "DimensionalPlant"
 dpT.type = "technology"
-dpT.icon = "__Mobile_Factory__/graphics/icons/DimensionalPlant.png"
+dpT.icon = "__MODEST_Factory__/graphics/icons/DimensionalPlant.png"
 dpT.icon_size = 32
 dpT.unit = {
 	count=1200,

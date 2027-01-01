@@ -2,7 +2,7 @@
 local dpI = {}
 dpI.type = "item"
 dpI.name = "DimensionalPlate"
-dpI.icon = "__Mobile_Factory__/graphics/items/DimensionalPlate.png"
+dpI.icon = "__MODEST_Factory__/graphics/items/DimensionalPlate.png"
 dpI.icon_size = 64
 dpI.subgroup = "MFIntermediate"
 dpI.order = "b"

@@ -4,7 +4,7 @@
 local qrE = {}
 qrE.name = "QuatronReactor"
 qrE.type = "generator"
-qrE.icon = "__Mobile_Factory__/graphics/energy/QuatronReactorI.png"
+qrE.icon = "__MODEST_Factory__/graphics/energy/QuatronReactorI.png"
 qrE.icon_size = 128
 qrE.flags = {"placeable-neutral", "player-creation"}
 qrE.minable = {mining_time = 1, result = "QuatronReactor"}
@@ -41,7 +41,7 @@ local qrAnimation =
     {
         {
             frame_count = 1,
-            filename = "__Mobile_Factory__/graphics/energy/QuatronReactorE.png",
+            filename = "__MODEST_Factory__/graphics/energy/QuatronReactorE.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -53,7 +53,7 @@ local qrAnimation =
         },
         {
             frame_count = 1,
-            filename = "__Mobile_Factory__/graphics/energy/QuatronReactorE.png",
+            filename = "__MODEST_Factory__/graphics/energy/QuatronReactorE.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -64,7 +64,7 @@ local qrAnimation =
         },
         {
             frame_count = 1,
-            filename = "__Mobile_Factory__/graphics/energy/QuatronReactorS.png",
+            filename = "__MODEST_Factory__/graphics/energy/QuatronReactorS.png",
             priority = "extra-high",
             width = 600,
             height = 600,
@@ -89,7 +89,7 @@ local qrI = {}
 qrI.type = "item"
 qrI.name = "QuatronReactor"
 qrI.place_result = "QuatronReactor"
-qrI.icon = "__Mobile_Factory__/graphics/energy/QuatronReactorI.png"
+qrI.icon = "__MODEST_Factory__/graphics/energy/QuatronReactorI.png"
 qrI.icon_size = 128
 qrI.subgroup = "QuatronLogistic"
 qrI.order = "d"
@@ -117,7 +117,7 @@ for i = 0, 9 do
 	local qrS = {}
 	qrS.type = "sprite"
 	qrS.name = "QuatronReactorSprite" .. i
-	qrS.filename = "__Mobile_Factory__/graphics/energy/QuatronReactorSprite.png"
+	qrS.filename = "__MODEST_Factory__/graphics/energy/QuatronReactorSprite.png"
     qrS.size = 600
     qrS.scale = 0.30
     qrS.x = x

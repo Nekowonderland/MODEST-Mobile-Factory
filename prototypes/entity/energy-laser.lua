@@ -4,7 +4,7 @@
 local el1E = {}
 el1E.type = "assembling-machine"
 el1E.name = "EnergyLaser1"
-el1E.icon = "__Mobile_Factory__/graphics/energy/EnergyLaser1I.png"
+el1E.icon = "__MODEST_Factory__/graphics/energy/EnergyLaser1I.png"
 el1E.icon_size = 128
 el1E.flags = {"placeable-neutral", "placeable-player", "player-creation"}
 el1E.minable = {mining_time = 0.2, result = "EnergyLaser1"}
@@ -28,7 +28,7 @@ el1E.animation =
         layers =
         {
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaser1G.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaser1G.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -37,7 +37,7 @@ el1E.animation =
                 draw_as_glow = true
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaser1E.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaser1E.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -45,7 +45,7 @@ el1E.animation =
                 scale = 1/18
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaserS.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaserS.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -97,7 +97,7 @@ data:extend{el1E}
 local el1I = {}
 el1I.type = "item"
 el1I.name = "EnergyLaser1"
-el1I.icon = "__Mobile_Factory__/graphics/energy/EnergyLaser1I.png"
+el1I.icon = "__MODEST_Factory__/graphics/energy/EnergyLaser1I.png"
 el1I.icon_size = 128
 el1I.place_result = "EnergyLaser1"
 el1I.subgroup = "Energy"
@@ -124,7 +124,7 @@ data:extend{el1R}
 -- Entity --
 local el2E = table.deepcopy(el1E)
 el2E.name = "EnergyLaser2"
-el2E.icon = "__Mobile_Factory__/graphics/energy/EnergyLaser2I.png"
+el2E.icon = "__MODEST_Factory__/graphics/energy/EnergyLaser2I.png"
 el2E.minable = {mining_time = 0.2, result = "EnergyLaser2"}
 el2E.animation =
 {
@@ -133,7 +133,7 @@ el2E.animation =
         layers =
         {
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaser2G.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaser2G.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -142,7 +142,7 @@ el2E.animation =
                 draw_as_glow = true
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaser2E.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaser2E.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -150,7 +150,7 @@ el2E.animation =
                 scale = 1/18
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaserS.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaserS.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -190,7 +190,7 @@ data:extend{el2E}
 local el2I = {}
 el2I.type = "item"
 el2I.name = "EnergyLaser2"
-el2I.icon = "__Mobile_Factory__/graphics/energy/EnergyLaser2I.png"
+el2I.icon = "__MODEST_Factory__/graphics/energy/EnergyLaser2I.png"
 el2I.icon_size = 128
 el2I.place_result = "EnergyLaser2"
 el2I.subgroup = "Energy"
@@ -218,7 +218,7 @@ data:extend{el2R}
 -- Entity --
 local el3E = table.deepcopy(el2E)
 el3E.name = "EnergyLaser3"
-el3E.icon = "__Mobile_Factory__/graphics/energy/EnergyLaser3I.png"
+el3E.icon = "__MODEST_Factory__/graphics/energy/EnergyLaser3I.png"
 el3E.minable = {mining_time = 0.2, result = "EnergyLaser3"}
 el3E.animation =
 {
@@ -227,7 +227,7 @@ el3E.animation =
         layers =
         {
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaser3G.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaser3G.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -236,7 +236,7 @@ el3E.animation =
                 draw_as_glow = true
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaser3E.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaser3E.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -244,7 +244,7 @@ el3E.animation =
                 scale = 1/18
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaserS.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaserS.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -284,7 +284,7 @@ data:extend{el3E}
 local el3I = {}
 el3I.type = "item"
 el3I.name = "EnergyLaser3"
-el3I.icon = "__Mobile_Factory__/graphics/energy/EnergyLaser3I.png"
+el3I.icon = "__MODEST_Factory__/graphics/energy/EnergyLaser3I.png"
 el3I.icon_size = 128
 el3I.place_result = "EnergyLaser3"
 el3I.subgroup = "Energy"
@@ -313,7 +313,7 @@ data:extend{el3R}
 local ql1E = {}
 ql1E.type = "assembling-machine"
 ql1E.name = "QuatronLaser1"
-ql1E.icon = "__Mobile_Factory__/graphics/energy/QuatronLaser1I.png"
+ql1E.icon = "__MODEST_Factory__/graphics/energy/QuatronLaser1I.png"
 ql1E.icon_size = 128
 ql1E.flags = {"placeable-neutral", "placeable-player", "player-creation"}
 ql1E.minable = {mining_time = 0.2, result = "QuatronLaser1"}
@@ -337,7 +337,7 @@ ql1E.animation =
         layers =
         {
             {
-                filename = "__Mobile_Factory__/graphics/energy/QuatronLaser1G.png",
+                filename = "__MODEST_Factory__/graphics/energy/QuatronLaser1G.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -346,7 +346,7 @@ ql1E.animation =
                 draw_as_glow = true
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/QuatronLaser1E.png",
+                filename = "__MODEST_Factory__/graphics/energy/QuatronLaser1E.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -354,7 +354,7 @@ ql1E.animation =
                 scale = 1/18
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaserS.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaserS.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -406,7 +406,7 @@ data:extend{ql1E}
 local ql1I = {}
 ql1I.type = "item"
 ql1I.name = "QuatronLaser1"
-ql1I.icon = "__Mobile_Factory__/graphics/energy/QuatronLaser1I.png"
+ql1I.icon = "__MODEST_Factory__/graphics/energy/QuatronLaser1I.png"
 ql1I.icon_size = 128
 ql1I.place_result = "QuatronLaser1"
 ql1I.subgroup = "QuatronLogistic"
@@ -434,7 +434,7 @@ data:extend{ql1R}
 -- Entity --
 local ql2E = table.deepcopy(ql1E)
 ql2E.name = "QuatronLaser2"
-ql2E.icon = "__Mobile_Factory__/graphics/energy/QuatronLaser2I.png"
+ql2E.icon = "__MODEST_Factory__/graphics/energy/QuatronLaser2I.png"
 ql2E.minable = {mining_time = 0.2, result = "QuatronLaser2"}
 ql2E.animation =
 {
@@ -443,7 +443,7 @@ ql2E.animation =
         layers =
         {
             {
-                filename = "__Mobile_Factory__/graphics/energy/QuatronLaser2G.png",
+                filename = "__MODEST_Factory__/graphics/energy/QuatronLaser2G.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -452,7 +452,7 @@ ql2E.animation =
                 draw_as_glow = true
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/QuatronLaser2E.png",
+                filename = "__MODEST_Factory__/graphics/energy/QuatronLaser2E.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -460,7 +460,7 @@ ql2E.animation =
                 scale = 1/18
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaserS.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaserS.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -500,7 +500,7 @@ data:extend{ql2E}
 local ql2I = {}
 ql2I.type = "item"
 ql2I.name = "QuatronLaser2"
-ql2I.icon = "__Mobile_Factory__/graphics/energy/QuatronLaser2I.png"
+ql2I.icon = "__MODEST_Factory__/graphics/energy/QuatronLaser2I.png"
 ql2I.icon_size = 128
 ql2I.place_result = "QuatronLaser2"
 ql2I.subgroup = "QuatronLogistic"
@@ -528,7 +528,7 @@ data:extend{ql2R}
 -- Entity --
 local ql3E = table.deepcopy(ql2E)
 ql3E.name = "QuatronLaser3"
-ql3E.icon = "__Mobile_Factory__/graphics/energy/QuatronLaser3I.png"
+ql3E.icon = "__MODEST_Factory__/graphics/energy/QuatronLaser3I.png"
 ql3E.minable = {mining_time = 0.2, result = "QuatronLaser3"}
 ql3E.animation =
 {
@@ -537,7 +537,7 @@ ql3E.animation =
         layers =
         {
             {
-                filename = "__Mobile_Factory__/graphics/energy/QuatronLaser3G.png",
+                filename = "__MODEST_Factory__/graphics/energy/QuatronLaser3G.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -546,7 +546,7 @@ ql3E.animation =
                 draw_as_glow = true
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/QuatronLaser3E.png",
+                filename = "__MODEST_Factory__/graphics/energy/QuatronLaser3E.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -554,7 +554,7 @@ ql3E.animation =
                 scale = 1/18
             },
             {
-                filename = "__Mobile_Factory__/graphics/energy/EnergyLaserS.png",
+                filename = "__MODEST_Factory__/graphics/energy/EnergyLaserS.png",
                 priority = "high",
                 width = 600,
                 height = 600,
@@ -594,7 +594,7 @@ data:extend{ql3E}
 local ql3I = {}
 ql3I.type = "item"
 ql3I.name = "QuatronLaser3"
-ql3I.icon = "__Mobile_Factory__/graphics/energy/QuatronLaser3I.png"
+ql3I.icon = "__MODEST_Factory__/graphics/energy/QuatronLaser3I.png"
 ql3I.icon_size = 128
 ql3I.place_result = "QuatronLaser3"
 ql3I.subgroup = "QuatronLogistic"

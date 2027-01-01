@@ -15,7 +15,7 @@ local shiftY = (H / 2 - (H - 192)) / 64
 local ancE = {}
 ancE.type = "container"
 ancE.name = "MFDimensionalAnchor"
-ancE.icon = "__Mobile_Factory__/graphics/network/anchor-icon.png"
+ancE.icon = "__MODEST_Factory__/graphics/network/anchor-icon.png"
 ancE.icon_size = 64
 ancE.flags = {"placeable-neutral", "player-creation", "not-blueprintable", "not-deconstructable", "not-rotatable"}
 ancE.max_health = 5000
@@ -28,9 +28,9 @@ ancE.open_sound = {filename = "__base__/sound/machine-open.ogg", volume = 0.5}
 ancE.close_sound = {filename = "__base__/sound/machine-close.ogg", volume = 0.5}
 ancE.picture = {
 	layers = {
-		{filename = "__Mobile_Factory__/graphics/network/anchor.png", priority = "high", width = W, height = H, shift = {0, shiftY}, scale = 0.5},
-		{filename = "__Mobile_Factory__/graphics/network/anchor-glow.png", priority = "high", width = W, height = H, shift = {0, shiftY}, scale = 0.5, draw_as_glow = true, blend_mode = "additive"},
-		{filename = "__Mobile_Factory__/graphics/network/anchor-shadow.png", priority = "high", width = SW, height = H, shift = {(SW - W) / 2 / 64, shiftY}, scale = 0.5, draw_as_shadow = true},
+		{filename = "__MODEST_Factory__/graphics/network/anchor.png", priority = "high", width = W, height = H, shift = {0, shiftY}, scale = 0.5},
+		{filename = "__MODEST_Factory__/graphics/network/anchor-glow.png", priority = "high", width = W, height = H, shift = {0, shiftY}, scale = 0.5, draw_as_glow = true, blend_mode = "additive"},
+		{filename = "__MODEST_Factory__/graphics/network/anchor-shadow.png", priority = "high", width = SW, height = H, shift = {(SW - W) / 2 / 64, shiftY}, scale = 0.5, draw_as_shadow = true},
 	}
 }
 data:extend{ancE}
@@ -39,7 +39,7 @@ data:extend{ancE}
 local cry = layout.crystal
 local function crystalLayer(file, glow)
 	return {
-		filename = "__Mobile_Factory__/graphics/network/" .. file,
+		filename = "__MODEST_Factory__/graphics/network/" .. file,
 		width = cry.width, height = cry.height, frame_count = cry.frames, line_length = cry.columns,
 		shift = cry.shift, scale = 0.5, draw_as_glow = glow or nil, blend_mode = glow and "additive" or nil,
 	}
