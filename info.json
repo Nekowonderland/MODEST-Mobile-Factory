@@ -6,5 +6,5 @@
 	"dependencies": ["base >= 2.1", "! Mobile_Factory", "(?) space-age", "(?) bobwarfare", "(?) HeroTurretRedux", "(?) LR_Turret_2", "(?) LR_Turret_Redux", "(?) Repair_Turret", "(?) scattergun_turret", "(?) ShockTurret3", "(?) turret-activation-delay", "(?) Turret_Range_Buff_Updated", "(?) turret-range-research", "(?) vtk-cannon-turret", "(?) angelsexploration", "(?) Krastorio2"],
 	"description": "A modest little Factorio 2 mod that breaks the whole game: a drivable factory with endless storage, dimensional rooms and teleportation. Based on Mobile Factory by Mugiwaxar.",
 	"factorio_version": "2.1",
-	"homepage":"https://mobile-factory.fandom.com/wiki/Mobile_Factory_Wiki"
+	"homepage": "https://github.com/Nekowonderland/MODEST-Mobile-Factory"
 }

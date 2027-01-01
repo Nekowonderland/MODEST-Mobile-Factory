@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/Nekowonderland/MODEST-Mobile-Factory/blob/master/documentation/README.md
+    about: First steps, all buildings, settings and help with common problems

@@ -1,0 +1,85 @@
+name: Bug report
+description: Something does not work, or the game shows an error
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! English or German is fine. Please use one issue per bug.
+        If you are not sure whether it is a bug, have a look at the [documentation](https://github.com/Nekowonderland/MODEST-Mobile-Factory/blob/master/documentation/README.md) first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: And what did you expect instead? Name the building as it is called in the game.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Place a Data Assembler on the Factory Floor
+        2. Connect it with ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      options:
+        - Vehicle, levels, terminal
+        - Quatron and electricity
+        - Data Network, cables, storage
+        - Data Assembler, Process Line
+        - Collector, Catcher, Extractor
+        - Gun Deck
+        - Radar, construction lasers
+        - Windows and texts
+        - Loading or updating a save
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Version of MODEST
+      description: In the mod list of the game. For the GitHub version also the commit or the date of the download.
+      placeholder: 0.12.1
+    validations:
+      required: true
+  - type: input
+    id: game-version
+    attributes:
+      label: Version of Factorio
+      description: In the main menu.
+      placeholder: 2.1.28
+    validations:
+      required: true
+  - type: checkboxes
+    id: setup
+    attributes:
+      label: Your game
+      options:
+        - label: With Space Age
+        - label: Multiplayer
+        - label: The save was made with an earlier version of the mod
+        - label: It also happens without other mods
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: The ones you use, at least the big ones.
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message or log
+      description: |
+        Paste the error and the lines around it. `factorio-current.log` is in the folder above `mods`, save a copy before you start the game again. The log contains the name of your user folder, remove it if you like.
+      render: text
+  - type: textarea
+    id: files
+    attributes:
+      label: Screenshots, log file or save
+      description: Drag the files in here. A save as zip helps the most.

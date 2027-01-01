@@ -1,0 +1,22 @@
+name: Idea
+description: A new feature, a better window, different numbers
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or annoying?
+      description: English or German is fine. Describe the situation in the game.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, sketches, or other mods that do something similar.
