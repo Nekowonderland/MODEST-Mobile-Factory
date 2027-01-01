@@ -1,0 +1,7 @@
+# Private notes and editor files
+CLAUDE.local.md
+.claude/
+.idea/
+.vscode/
+__pycache__/
+*.log
