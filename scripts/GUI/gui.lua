@@ -501,6 +501,19 @@ function GUI.buttonClicked(event)
 		return
 	end
 
+	-- If this is an Extractor Button --
+	if string.sub(event.element.name, 1, 4) == "XTR." then
+		XTR.interaction(event, player)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
+	-- If this is a Capsule Depot Button --
+	if string.sub(event.element.name, 1, 4) == "CPD." then
+		CPD.interaction(event, player)
+		return
+	end
+
 	-- If this is a Capacity Card Button of a Data Storage --
 	if string.sub(event.element.name, 1, 4) == "DSC." then
 		DS.interaction(event, player)
@@ -648,6 +661,13 @@ function GUI.onGuiElemChanged(event)
 	-- If this is a Network Explorer (search text, by type or by storage) --
 	if string.sub(event.element.name, 1, 4) == "N.E." then
 		NE.interaction(event, playerIndex)
+		GUI.updateAllGUIs(true)
+		return
+	end
+
+	-- If this is an Extractor (capsules out of the depots) --
+	if string.sub(event.element.name, 1, 4) == "XTR." then
+		XTR.interaction(event, player)
 		GUI.updateAllGUIs(true)
 		return
 	end

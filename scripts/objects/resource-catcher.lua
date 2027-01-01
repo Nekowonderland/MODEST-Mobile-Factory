@@ -21,6 +21,16 @@ RC = {
 	lastUpdate = 0
 }
 
+-- Tiles a caught resource can be released on: also the ones of the planet floors --
+function RC.isDimensionalTile(tile)
+	return tile.name == "DimensionalTile" or string.find(tile.name, "DimensionalTile-", 1, true) == 1
+end
+
+-- Item it is mined as, nil = the normal one --
+function RC:filledItem()
+	return self.filled == true and self.resourceName ~= nil and "FilledResourceCatcher" or nil
+end
+
 -- Constructor --
 function RC:new(object)
 	if object == nil then return end
@@ -88,7 +98,7 @@ function RC:update()
     if self.haveResource == true then
         -- Check if there is a Dimensionnal Tile below --
         local tile = self.ent.surface.get_tile(self.ent.position.x, self.ent.position.y)
-        if tile ~= nil and tile.valid == true and tile.name == "DimensionalTile" then
+        if tile ~= nil and tile.valid == true and RC.isDimensionalTile(tile) then
             if prototypes.tile[self.resourceName] ~= nil then
                 -- If this is a Tile --
                 self.ent.surface.set_tiles({{name=self.resourceName, position=self.ent.position}})

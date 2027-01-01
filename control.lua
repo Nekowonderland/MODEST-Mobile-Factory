@@ -62,6 +62,10 @@ require("scripts/objects/deep-tank.lua")
 require("scripts/objects/storage-gui.lua")
 require("scripts/objects/MFPlayer.lua")
 require("scripts/objects/resource-catcher.lua")
+require("scripts/objects/area-catcher.lua")
+require("scripts/objects/extractor.lua")
+require("scripts/objects/extractor-gui.lua")
+require("scripts/objects/capsule-depot.lua")
 require("scripts/objects/energy-dispenser.lua")
 require("scripts/objects/gun-deck.lua")
 require("scripts/objects/gun-deck-twins.lua")
@@ -165,6 +169,7 @@ function onInit()
 
 	-- Cable Network: register every cable and node again (render objects were just cleared) --
 	CN.init()
+	CPD.registerLost()
 	CN.rebuildAll()
 	storage.mfNet.overlays = {}
 

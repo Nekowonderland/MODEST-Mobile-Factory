@@ -279,7 +279,7 @@ local function mineEntity(MF, entity)
 	local unit = entity.unit_number
 	local obj = unit ~= nil and (storage.entsTable[unit] or storage.objectsTable[unit]) or nil
 	-- A filled Resource Catcher turns into another Item, only the Player can take it --
-	if obj ~= nil and entity.name == "ResourceCatcher" and obj.filled == true then return false end
+	if obj ~= nil and obj.filledItem ~= nil and obj:filledItem() ~= nil then return false end
 
 	-- The storage must have room for the products and the content --
 	local size = 20

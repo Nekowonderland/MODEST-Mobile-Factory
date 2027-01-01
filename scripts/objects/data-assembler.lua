@@ -37,14 +37,17 @@ function DA.getRecipe(ent)
     if ent.type == "lab" then return nil end
     return ent.get_recipe()
 end
+-- Mining machines (Extractor) have neither input nor output inventories --
 function DA.inputInv(ent)
+    if ent.type == "mining-drill" then return nil end
     return ent.get_inventory(ent.type == "lab" and defines.inventory.lab_input or defines.inventory.crafter_input)
 end
 function DA.outputInv(ent)
-    if ent.type == "lab" then return nil end
+    if ent.type == "lab" or ent.type == "mining-drill" then return nil end
     return ent.get_inventory(defines.inventory.crafter_output)
 end
 function DA.moduleInv(ent)
+    if ent.type == "mining-drill" then return ent.get_inventory(defines.inventory.mining_drill_modules) end
     return ent.get_inventory(ent.type == "lab" and defines.inventory.lab_modules or defines.inventory.crafter_modules)
 end
 _mfDALabBuffer = 4 -- science packs per kind kept in a lab (small: packs stay behind when the research changes)

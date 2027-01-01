@@ -208,5 +208,61 @@ data:extend({
 	minimum_value = 0,
 	maximum_value = 100,
 	order = "ahm"
+  },
+  {
+	-- Big Resource Catchers: enemies attack while the ore is pulled in --
+	type = "bool-setting",
+	name = "MF-catcher-attack",
+	setting_type = "runtime-global",
+	default_value = true,
+	order = "ahn"
+  },
+  {
+	-- The same on surfaces in peaceful mode --
+	type = "bool-setting",
+	name = "MF-catcher-peaceful",
+	setting_type = "runtime-global",
+	default_value = false,
+	order = "aho"
+  },
+  {
+	-- Enemies in this radius attack the 5x5 catcher, twice as far for the 9x9 one --
+	type = "int-setting",
+	name = "MF-catcher-radius",
+	setting_type = "runtime-global",
+	default_value = 100,
+	minimum_value = 0,
+	maximum_value = 500,
+	order = "ahp"
+  },
+  {
+	-- Enemies per wave for the 5x5 catcher, three times as many for the 9x9 one --
+	type = "int-setting",
+	name = "MF-catcher-wave",
+	setting_type = "runtime-global",
+	default_value = 50,
+	minimum_value = 0,
+	maximum_value = 500,
+	order = "ahq"
+  },
+  {
+	-- Pollution per ore field --
+	type = "double-setting",
+	name = "MF-catcher-pollution",
+	setting_type = "runtime-global",
+	default_value = 10,
+	minimum_value = 0,
+	maximum_value = 1000,
+	order = "ahr"
+  },
+  {
+	-- Share of the caught ore that is lost with a destroyed catcher, in percent --
+	type = "int-setting",
+	name = "MF-catcher-loss",
+	setting_type = "runtime-global",
+	default_value = 100,
+	minimum_value = 0,
+	maximum_value = 100,
+	order = "ahs"
   }
 })

@@ -1,0 +1,3 @@
+-- The Capsule Depot was a logistic chest first. Factorio turns placed ones into normal chests with their
+-- content, but under a new unit number. This file only makes the game call on_configuration_changed once
+-- per save, the depots are registered again there: CPD.registerLost (scripts/objects/capsule-depot.lua)

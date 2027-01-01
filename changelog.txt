@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.12.1
-Date: 31/12/2026
+Date: 01/01/2027
   Major Features:
     - Ported to Factorio 2.1
     - MF_Base and Mobile_Factory_Graphics are now part of this mod and are no longer needed
@@ -14,6 +14,9 @@ Date: 31/12/2026
     - Added the Auto Sorter: a chest that sorts everything inside into the Deep Storages and the internal inventory
     - Added the Matter Link and the Personal Quatron Cell: armor equipment that fills and empties the inventory from the Data Network following the logistic requests, without robots
     - Added the Supply Bridge and the Return Bridge: chests between the Data Network and logistic robots
+    - Added the Extractor: mines caught resources with real mining machines and sends the products into the Data Network. Up to 9 machines, 10 places for capsules: ore one after the other, up to 9 fluid or infinite sources at once
+    - Added the Capsule Depot: stores filled Resource Catchers, Extractors on the same Data Network fetch new ones by themselves
+    - Added the Large and the Huge Resource Catcher: pull in a whole ore area of 5x5 or 9x9, but enemies nearby attack them in waves (attack, loss and pollution are map settings)
     - Added the Dimensional Radar: explores the map around the Mobile Factory and scans it for resources
     - Added the Build Laser and the Deconstruction Laser: build blueprints and remove structures outside with items from the Data Network
   Features:
@@ -35,6 +38,8 @@ Date: 31/12/2026
     - Added the Interplanetary Uplink: Access Points of a planet stay connected while the Mobile Factory is on another one, with a small bandwidth and for Quatron (both are map settings)
     - Added the Capacity Card: up to 5 cards give a Data Storage more room, for Quatron (number, size and price are map settings)
     - Added the Stasis Card: items in a Deep Storage spoil slower, for Quatron (speed and price are map settings)
+    - Extractor: depletion, needed fluids, modules, quality and the Mining Productivity research count like for a normal mining machine, the number of machines grows with research
+    - Extractor: fetches new capsules from the Capsule Depots if wanted (the same or a chosen resource) and sends empty Resource Catchers into the Data Network
     - Added Crystallizer MK2 and MK3
     - Pocket Expansion now has 5 levels
     - Gun Deck: colored range circles per turret type, while pointing at the Mobile Factory or always, every type can be switched off in the options window (replaces the debug display)
@@ -50,6 +55,7 @@ Date: 31/12/2026
     - The Terminal shows how long the Quatron of the Mobile Factory lasts
     - Network Explorer and Terminal: the network inventory is grouped by type like the crafting menu, groups can be folded, a switch goes back to the view by storage
     - Network Explorer and Terminal: the search reacts while typing
+    - Extractor: the alt mode shows the resource that is being mined, the light shows the state
   Optimizations:
     - Data Assembler and Process Line: furnaces no longer search all recipes on every update
     - Network Explorer and Terminal: the item list is only built again when a kind of item appears or disappears
@@ -61,6 +67,7 @@ Date: 31/12/2026
     - Sand of Angel's Refining, Crushing Industry, Bob's mods and Krastorio 2 can be used for Liquid Quatron 3 and Silicon
     - The Gun Deck supports the turrets of other mods
   Bugfixes:
+    - A Resource Catcher can now release its resource on planet floors too
     - Placing a refused Mobile Factory no longer deletes the item
     - The equipment grid is kept when the Mobile Factory is picked up or refused
     - Fixed blueprints of a Data Assembler with a running furnace, missing machines and modules are filled in later

@@ -84,12 +84,15 @@ _mfNetworkConfig.pocket = {
 		DataAssembler = {upkeepPerMachine=0.5},
 		-- Per stage: upkeepPerMachine * machines ^ upkeepPower (10 machines = 10/s, 50 = 81/s) --
 		MFProcessLine = {upkeepPerMachine=0.5, upkeepPower=1.3},
+		-- Per mining machine, like a stage of a Process Line --
+		MFExtractor = {upkeepPerMachine=0.5, upkeepPower=1.3},
 		MatterInteractor = {upkeep=0.5},
 		FluidInteractor = {upkeep=0.5},
 		-- sortPerItem: on top of the transfer --
 		MFAutoSorter = {upkeep=0.5, sortPerItem=0.05},
 		MFReturnBridge = {upkeep=0.5, sortPerItem=0.05},
 		MFSupplyBridge = {upkeep=0.5, sortPerItem=0.05},
+		MFCapsuleDepot = {upkeep=0.5},
 	},
 }
 
@@ -113,6 +116,35 @@ _mfNetworkConfig.line = {
 	bufferDefault = 500,
 	bufferMax = 5000,
 	fluidFactor = 10,
+}
+
+-- EXTRACTOR (scripts/objects/extractor.lua) --
+-- baseCount: machines for an ore capsule without research, maxCounts: per level of prefix-1, prefix-2 --
+-- baseCount, maxCounts: machines without and with research; magazine: places for capsules; --
+-- swapFactor: a waiting source has to be this much richer to replace a working one --
+_mfNetworkConfig.extractor = {baseCount = 3, prefix = "MFExtractorDrills", maxCounts = {6, 9}, magazine = 10, swapFactor = 1.5}
+
+-- CAPSULE DEPOT (scripts/objects/capsule-depot.lua) --
+-- slots of the chest --
+_mfNetworkConfig.depot = {slots = 50}
+
+-- RESOURCE CATCHERS (scripts/objects/area-catcher.lua) --
+-- types: size of the area in tiles, filled item, factors on the map settings for the attack --
+-- (MF-catcher-radius / -wave); fieldTicks: time per ore field, safeFactor: slower without enemies, --
+-- waveTicks: time between two waves; empty: what is left of a filled item when its resource is used up --
+_mfNetworkConfig.catcher = {
+	types = {
+		MFResourceCatcher5 = {size=5, filled="MFFilledResourceCatcher5", radius=1, wave=1},
+		MFResourceCatcher9 = {size=9, filled="MFFilledResourceCatcher9", radius=2, wave=3},
+	},
+	fieldTicks = 72,
+	safeFactor = 2,
+	waveTicks = 900,
+	empty = {
+		FilledResourceCatcher = "ResourceCatcher",
+		MFFilledResourceCatcher5 = "MFResourceCatcher5",
+		MFFilledResourceCatcher9 = "MFResourceCatcher9",
+	},
 }
 
 -- INTERPLANETARY UPLINK (scripts/objects/interplanetary-uplink.lua) --
@@ -171,11 +203,13 @@ _mfNetworkConfig.devices = {
 	MFAutoSorter = {needsPool=true},
 	MFReturnBridge = {needsPool=true},
 	MFSupplyBridge = {needsPool=true},
+	MFCapsuleDepot = {needsPool=true},
 	-- A Data Assembler needs one channel per machinesPerChannel installed machines (at least 1) --
 	-- and may also connect to bundle cables (anyCable), its bandwidth = channels × cable bandwidth --
 	DataAssembler = {machinesPerChannel=2, anyCable=true},
 	-- Process Line: one channel per stage, no matter how many machines the stage holds --
 	MFProcessLine = {machinesPerChannel=1, anyCable=true},
+	MFExtractor = {needsPool=true, anyCable=true},
 	NetworkExplorer = {needsPool=true},
 	ResourcesCollector = {needsPool=true},
 	MFNetworkStorage = {storage=true},

@@ -262,7 +262,8 @@ function CN.pocketCost(obj)
 	if def.upkeepPower ~= nil then
 		-- Process Line: every stage gets more expensive the more machines it holds --
 		for _, slot in pairs(obj.slots or {}) do
-			if slot.assemblerEnt ~= nil and slot.assemblerEnt.valid then upkeep = upkeep + def.upkeepPerMachine * (slot.count or 1) ^ def.upkeepPower end
+			-- station: copy of the machines in slot 1 of an Extractor, already in its count --
+			if slot.station ~= true and slot.assemblerEnt ~= nil and slot.assemblerEnt.valid then upkeep = upkeep + def.upkeepPerMachine * (slot.count or 1) ^ def.upkeepPower end
 		end
 	elseif def.upkeepPerMachine ~= nil then
 		upkeep = def.upkeepPerMachine * CN.machineCount(obj)

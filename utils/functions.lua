@@ -53,6 +53,10 @@ function createTableList()
 	addObject{tableName="deepStorageTable", tag="DSR", objName="DeepStorage", canInCC=true}
 	addObject{tableName="deepTankTable", tag="DTK", objName="DeepTank", canInCC=true}
 	addObject{tableName="resourceCatcher", tag="RC", objName="ResourceCatcher"}
+	addObject{tableName="areaCatcherTable", tag="ACT", objName="MFResourceCatcher5"}
+	addObject{tableName="areaCatcherTable", tag="ACT", objName="MFResourceCatcher9", noUpsys=true}
+	addObject{tableName="extractorTable", tag="XTR", objName="MFExtractor"}
+	addObject{tableName="capsuleDepotTable", tag="CPD", objName="MFCapsuleDepot"}
 	addObject{objName="InternalEnergyCube", noUpsys=true, canInCCAnywhere=true, noOutside=true}
 	addObject{objName="InternalQuatronCube", noUpsys=true, canInCCAnywhere=true, noOutside=true}
 	addObject{tableName= "energyDispenserTable", tag="ED", objName="EnergyDispenser"}

@@ -46,6 +46,15 @@ ANC = {
 	crystalsBurnt = 0,
 }
 
+-- Buildings whose machines stand on hidden sub-surfaces: Data Assemblers, Process Lines, Extractors --
+local function hiddenMachineOwners()
+	local list = {}
+	for _, name in ipairs({"dataAssemblerTable", "extractorTable"}) do
+		for _, obj in pairs(storage[name] or {}) do table.insert(list, obj) end
+	end
+	return list
+end
+
 -------------------------------------------------- Helpers --------------------------------------------------
 
 -- Return the anchor object of a Mobile Factory, or nil --
@@ -247,7 +256,7 @@ function ANC:freeze(key, auto)
 		end
 	end
 	-- Machines of the Data Assemblers on this level stand on their hidden sub-surfaces --
-	for _, da in pairs(storage.dataAssemblerTable or {}) do
+	for _, da in pairs(hiddenMachineOwners()) do
 		if da.ent ~= nil and da.ent.valid and da.ent.surface == surface then
 			for _, slot in pairs(da.slots or {}) do
 				local machine = slot.assemblerEnt
@@ -367,7 +376,7 @@ function ANC:contract(key)
 		end
 	end
 	-- Machines of the Data Assemblers in the contracted area --
-	for _, da in pairs(storage.dataAssemblerTable or {}) do
+	for _, da in pairs(hiddenMachineOwners()) do
 		if da.ent ~= nil and da.ent.valid and da.ent.surface == surface and outsideCore(da.ent.position, half) then
 			for _, slot in pairs(da.slots or {}) do
 				local machine = slot.assemblerEnt
